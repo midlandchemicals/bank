@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anaesthetics Bank Claims</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, but pitched: confident, premium clinical product
+   IDEA a warm paper ward ledger with real traffic lights and monitor-style readouts
+   PICTURE the glowing traffic light on every claim; the earnings readout; the spend chart
+   COLOUR warm off-white paper, deep scrubs teal lead, blue support; red/amber/green lights in dark housings
+   TYPE Manrope 800 display + Manrope, JetBrains Mono for readouts
+   LAYOUT sidebar + workspace on laptop; phone: top bar, content, bottom tab bar like a native app */
+:root{color-scheme:light;--bg:#f5f0e6;--s1:#fffdf8;--s2:#f3ede2;--s3:#ebe3d5;--line:rgba(90,70,40,.10);--line2:rgba(90,70,40,.18);--ink:#1f1b16;--ink2:#4d463c;--mute:#857b6c;--teal:#0d8a80;--blue:#3460d6;--red:#d63a48;--amber:#e09400;--green:#1e9a5a;--violet:#7650cf;--off:#e7dfd1;--unlit:#2c2f35}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Public Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(900px 500px at 85% -10%,rgba(13,138,128,.07),transparent 60%),radial-gradient(800px 500px at 10% 110%,rgba(224,148,0,.06),transparent 60%);z-index:0}
+button,input,select,textarea{font:inherit;color:inherit}
+.mono{font-family:inherit;font-variant-numeric:tabular-nums}
+h1,h2,h3{margin:0;letter-spacing:-.025em;line-height:1.1}
+h1{font-size:clamp(26px,3vw,34px);font-weight:800}
+h2{font-size:18px;font-weight:700}
+h3{font-size:13px;font-weight:600;color:var(--mute);letter-spacing:0}
+.app{position:relative;z-index:1;display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;padding:20px 14px;display:flex;flex-direction:column;gap:22px;border-right:1px solid var(--line);background:#fbf7ef}
+.brand{display:flex;gap:11px;align-items:center;padding:0 6px}
+.brand b{font-weight:800;font-size:17px;letter-spacing:-.02em;display:block;line-height:1.1}
+.brand small{color:var(--mute);font-size:12.5px}
+.nav{display:flex;flex-direction:column;gap:3px}
+.nav button{display:flex;align-items:center;gap:11px;border:0;background:none;color:var(--ink2);border-radius:10px;padding:10px 12px;cursor:pointer;text-align:left;font-weight:600;min-height:42px;position:relative}
+.nav button:hover{background:var(--s2);color:var(--ink)}
+.nav button.on{background:linear-gradient(90deg,rgba(13,138,128,.13),rgba(13,138,128,.02));color:var(--ink)}
+.nav button.on::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--teal);box-shadow:0 0 10px var(--teal)}
+.nav svg{flex:none;width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav .c{margin-left:auto;font-size:12px;font-family:inherit;color:var(--mute)}
+.nav .c.hot{background:var(--red);color:#fff;border-radius:10px;padding:0 7px;box-shadow:0 2px 6px rgba(214,58,72,.35)}
+.acct{margin-top:auto;display:grid;gap:4px}
+.acct .lbl{font-size:12px;color:var(--mute);padding:0 8px 4px}
+.acct button{display:flex;gap:10px;align-items:center;border:1px solid transparent;background:none;border-radius:10px;padding:7px 8px;cursor:pointer;text-align:left;color:var(--ink2)}
+.acct button:hover{background:var(--s2)}
+.acct button.on{border-color:var(--line2);background:var(--s1);color:var(--ink)}
+.av{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:11.5px;font-weight:800;background:var(--s3);color:var(--ink2)}
+.acct button.on .av{background:var(--teal);color:#fff}
+.acct .who{line-height:1.2;font-weight:600;font-size:13.5px}.acct .who small{display:block;color:var(--mute);font-weight:500;font-size:12px}
+.reset{border:0;background:none;color:var(--mute);font-size:12px;cursor:pointer;text-align:left;padding:6px 8px}
+.reset:hover{color:var(--ink)}
+.main{min-width:0;padding:28px clamp(16px,3.2vw,44px) 60px;max-width:1300px;width:100%}
+.head{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:flex-end;margin-bottom:24px}
+.head p{margin:6px 0 0;color:var(--mute)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:0;border-radius:11px;padding:0 18px;height:44px;font-weight:700;cursor:pointer;white-space:nowrap;background:var(--teal);color:#fff;box-shadow:0 6px 18px -8px rgba(13,138,128,.7);transition:transform .12s,box-shadow .12s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 10px 22px -8px rgba(13,138,128,.8)}
+.btn.sec{background:var(--s2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
+.btn.sec:hover{background:var(--s3)}
+.btn.amb{background:#f2a900;color:#2a1a00;box-shadow:0 6px 18px -8px rgba(224,148,0,.8)}
+.btn.grn{background:var(--green);color:#fff;box-shadow:0 6px 18px -8px rgba(30,154,90,.8)}
+.btn.vio{background:transparent;color:var(--violet);box-shadow:inset 0 0 0 1px rgba(118,80,207,.5)}
+.btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:18px;box-shadow:0 1px 2px rgba(70,50,20,.04),0 8px 24px -16px rgba(70,50,20,.18)}
+.tl{display:inline-flex;gap:4px;padding:4px 6px;border-radius:99px;background:#16181c;border:1px solid var(--line2);vertical-align:middle}
+.tl i{width:8px;height:8px;border-radius:50%;background:var(--unlit);display:block;transition:background .5s,box-shadow .5s}
+.tl.red i:nth-child(1){background:var(--red);box-shadow:0 0 8px var(--red)}
+.tl.amber i:nth-child(2){background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.tl.green i:nth-child(3){background:var(--green);box-shadow:0 0 8px var(--green)}
+.tl.queried i:nth-child(1){background:var(--violet);box-shadow:0 0 8px var(--violet)}
+.tl.big{flex-direction:column;gap:7px;padding:9px 8px;border-radius:16px}
+.tl.big i{width:18px;height:18px}
+.tl.big.red i:nth-child(1){box-shadow:0 0 18px var(--red)}.tl.big.amber i:nth-child(2){box-shadow:0 0 18px var(--amber)}.tl.big.green i:nth-child(3){box-shadow:0 0 18px var(--green)}
+.st{display:inline-flex;align-items:center;gap:9px;font-weight:700;font-size:13.5px;white-space:nowrap}
+.st.red{color:#b82e3b}.st.amber{color:#9a6400}.st.green{color:#16784a}.st.queried{color:#6440b8}
+.hero{position:relative;overflow:hidden;padding:28px 30px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;background:linear-gradient(135deg,rgba(13,138,128,.10),rgba(52,96,214,.05) 60%,var(--s1)),var(--s1);border:1px solid rgba(13,138,128,.25)}
+.readout{font-family:inherit;font-weight:600;font-size:clamp(44px,7vw,76px);letter-spacing:-.05em;line-height:1;color:var(--teal);margin:10px 0 6px}
+.hero .meta{display:flex;flex-wrap:wrap;gap:8px 22px;color:var(--ink2);font-weight:600}
+.hero .meta b{font-family:inherit;color:var(--ink)}
+.lights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
+.light{padding:16px 18px;display:flex;gap:14px;align-items:center;cursor:pointer;border:1px solid var(--line);text-align:left}
+.light:hover{border-color:var(--line2)}
+.light .orb{flex:none;width:14px;height:14px;border-radius:50%}
+.light .n{font-family:inherit;font-size:28px;font-weight:600;line-height:1}
+.light .l{color:var(--mute);font-size:13px;font-weight:600}
+.light .v{margin-left:auto;font-family:inherit;color:var(--ink2);font-size:14px}
+.presets{display:flex;flex-wrap:wrap;gap:10px}
+.chip{border:1px solid var(--line2);background:var(--s1);border-radius:12px;padding:10px 14px;cursor:pointer;text-align:left;min-height:44px;transition:border-color .15s,background .15s}
+.chip:hover{border-color:var(--teal);background:var(--s3)}
+.chip.on{border-color:var(--teal);background:rgba(13,138,128,.10);box-shadow:0 0 0 1px var(--teal) inset}
+.chip b{display:block;font-size:14px}.chip span{font-size:12.5px;color:var(--mute);font-family:inherit}
+.sect{margin-top:30px}
+.sect>.hd{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start}
+.formc{padding:24px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px;margin-top:18px}
+.form .full{grid-column:1/-1}
+.form label{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin-bottom:7px}
+.in{width:100%;height:46px;background:var(--s2);border:1px solid var(--line2);border-radius:11px;padding:0 13px;font-size:16px;color-scheme:dark;transition:border-color .15s,box-shadow .15s}
+textarea.in{height:auto;min-height:80px;padding:12px 13px;resize:vertical}
+.in:hover{border-color:rgba(150,180,225,.32)}
+.in:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 4px rgba(13,138,128,.15)}
+.hint{font-size:12.5px;color:var(--mute);margin-top:6px}
+.rcpt{position:sticky;top:24px;overflow:hidden}
+.rcpt .top{padding:22px 22px 18px;background:linear-gradient(160deg,rgba(13,138,128,.09),transparent 70%)}
+.rcpt .readout{font-size:clamp(40px,5vw,52px);margin:8px 0 4px}
+.meter{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--off);margin-top:14px;gap:2px}
+.meter i{display:block;height:100%;border-radius:4px;transition:width .4s}
+.leg{display:flex;gap:16px;margin-top:9px;font-size:12.5px;color:var(--mute);flex-wrap:wrap}
+.leg span{display:flex;gap:7px;align-items:center}.leg i{width:9px;height:9px;border-radius:3px;display:block}
+.rows{padding:4px 22px 8px}
+.r{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink2)}
+.r:last-child{border:0}.r b{color:var(--ink)}
+.r .mono{white-space:nowrap;color:var(--ink)}
+.chks{padding:16px 22px 20px;border-top:1px solid var(--line);background:var(--s2)}
+.chk{display:flex;gap:10px;font-size:13.5px;padding:4px 0;color:var(--ink2)}
+.chk .d{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px}
+.ok .d{background:var(--green);box-shadow:0 0 8px var(--green)}.warn .d{background:var(--amber);box-shadow:0 0 8px var(--amber)}.bad .d{background:var(--red);box-shadow:0 0 8px var(--red)}
+.cl{display:grid;gap:10px}
+.ci{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;padding:14px 18px;cursor:pointer;text-align:left;width:100%;border:1px solid var(--line);transition:border-color .15s,transform .15s}
+.ci:hover{border-color:var(--line2);transform:translateY(-1px)}
+.ci .when{font-weight:800;font-size:15.5px}
+.ci .sub{color:var(--mute);font-size:13px}
+.ci .amt{font-family:inherit;font-weight:600;font-size:17px;text-align:right;white-space:nowrap}
+.trk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:9px;max-width:260px}
+.trk i{height:4px;border-radius:2px;background:var(--off);display:block;transition:background .5s,box-shadow .5s}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.kpi{padding:18px 20px;position:relative;overflow:hidden}
+.kpi .v{font-family:inherit;font-size:clamp(26px,2.6vw,34px);font-weight:600;letter-spacing:-.04em;margin-top:8px;line-height:1.05;white-space:nowrap}
+.kpi .s{font-size:12.5px;color:var(--mute);margin-top:6px}
+.kpi.glow-t .v{color:var(--teal)}
+.kpi.glow-r .v{color:var(--red)}
+.kpi.glow-a .v{color:#b67800}
+.grid2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;margin-top:14px}
+.pad{padding:20px 22px}
+.wk{display:flex;flex-direction:column}.wk .chart{flex:1;min-height:220px;height:auto}
+.chart{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;align-items:end;height:220px;margin-top:18px;padding-bottom:4px;border-bottom:1px solid var(--line2)}
+.col{display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative}
+.col .stk{display:flex;flex-direction:column-reverse;border-radius:6px 6px 2px 2px;overflow:hidden;gap:2px}
+.col .stk i{display:block}
+.col .tv{font-family:inherit;font-size:11.5px;color:var(--ink2);text-align:center;margin-bottom:6px;white-space:nowrap}
+.xl{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;margin-top:8px;font-size:12px;color:var(--mute);text-align:center}
+.hb{display:grid;gap:12px;margin-top:16px}
+.hb .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:13.5px}
+.hb .tr{grid-column:1/-1;height:8px;border-radius:4px;background:var(--off);overflow:hidden}
+.hb .tr i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--blue),var(--teal))}
+.flags{display:grid;gap:8px;margin-top:14px}
+.flagrow{display:flex;gap:12px;align-items:center;padding:11px 14px;border-radius:12px;background:var(--s2);border:1px solid var(--line);cursor:pointer;text-align:left;width:100%}
+.flagrow:hover{border-color:var(--line2)}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--s1);border:1px solid var(--line);border-radius:13px;padding:4px}
+.seg button{border:0;background:none;border-radius:9px;padding:0 13px;height:36px;cursor:pointer;color:var(--ink2);font-weight:700;display:inline-flex;gap:8px;align-items:center;white-space:nowrap;font-size:13.5px}
+.seg button.on{background:var(--s3);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
+.seg .n{font-family:inherit;color:var(--mute);font-size:12px}
+.seg .dot{width:8px;height:8px;border-radius:50%}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 14px}
+.search{position:relative;flex:1 1 240px}
+.search svg{position:absolute;left:13px;top:14px;width:17px;height:17px;stroke:var(--mute);fill:none;stroke-width:2}
+.search .in{padding-left:40px}
+.tw{overflow-x:auto;border-radius:18px;border:1px solid var(--line);background:var(--s1)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-weight:700;font-size:12.5px;color:var(--mute);text-align:left;padding:13px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:13px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+tbody tr{cursor:pointer;transition:background .12s}tbody tr:hover td{background:rgba(90,70,40,.04)}
+tr.sel td{background:rgba(13,138,128,.08)}
+td.n,th.n{text-align:right;white-space:nowrap}
+.sub{color:var(--mute);font-size:12.5px}
+.nowrap{white-space:nowrap}
+.tag{display:inline-flex;gap:6px;align-items:center;font-size:12px;font-weight:700;border-radius:8px;padding:3px 8px;margin:2px 4px 2px 0;white-space:nowrap;background:rgba(224,148,0,.13);color:#8a5a00}
+.tag.bad{background:rgba(214,58,72,.11);color:#b82e3b}
+.tag.clean{background:rgba(30,154,90,.11);color:#16784a}
+.cb{width:18px;height:18px;accent-color:var(--teal);cursor:pointer}
+.sheet{position:fixed;inset:0;background:rgba(40,30,15,.32);backdrop-filter:blur(3px);display:none;justify-content:flex-end;z-index:20}
+.sheet.open{display:flex}
+.pane{width:min(540px,100%);height:100%;overflow-y:auto;background:var(--s1);border-left:1px solid var(--line2);display:flex;flex-direction:column;animation:slide .22s ease-out}
+@keyframes slide{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+.ph{display:flex;gap:18px;align-items:center;padding:22px 24px;border-bottom:1px solid var(--line);background:linear-gradient(160deg,rgba(13,138,128,.07),transparent 70%)}
+.ph h2{font-size:21px;margin:3px 0 8px}
+.x{margin-left:auto;align-self:flex-start;border:0;background:var(--s2);width:38px;height:38px;border-radius:10px;cursor:pointer;color:var(--ink2);font-size:20px}
+.x:hover{background:var(--s3);color:var(--ink)}
+.pb{padding:20px 24px;display:grid;gap:24px}
+.prog{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.prog div{font-size:12.5px;color:var(--mute)}
+.prog div::before{content:"";display:block;height:5px;border-radius:3px;background:var(--off);margin-bottom:9px}
+.prog .r1::before{background:var(--red);box-shadow:0 0 10px var(--red)}.prog .a1::before{background:var(--amber);box-shadow:0 0 10px var(--amber)}.prog .g1::before{background:var(--green);box-shadow:0 0 10px var(--green)}.prog .q1::before{background:var(--violet);box-shadow:0 0 10px var(--violet)}
+.prog b{display:block;color:var(--ink);font-size:13.5px}
+.dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:9px 14px;font-size:14px;margin:0}
+.dl dt{color:var(--mute);font-weight:600}.dl dd{margin:0}
+.qbox{border-radius:12px;padding:12px 14px;background:rgba(118,80,207,.08);border:1px solid rgba(118,80,207,.3);font-size:14px}
+.qbox b{color:var(--violet)}
+.pf{position:sticky;bottom:0;margin-top:auto;padding:16px 24px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap;background:rgba(255,253,248,.97)}
+.rule{font-size:12.5px;color:var(--mute);margin:0}
+.tlog{display:grid;gap:14px;border-left:2px solid var(--line2);margin-left:4px;padding-left:18px}
+.tlog div{position:relative;font-size:14px}
+.tlog div::before{content:"";position:absolute;left:-24px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--teal);box-shadow:0 0 8px var(--teal)}
+.tlog small{display:block;color:var(--mute);font-size:12.5px}
+.modal{position:fixed;inset:0;background:rgba(40,30,15,.32);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;z-index:30;padding:16px}
+.modal.open{display:flex}
+.box{width:min(580px,100%);max-height:90vh;overflow:auto;background:var(--s1);border:1px solid var(--line2);border-radius:18px;box-shadow:0 30px 80px rgba(60,40,10,.25)}
+.box .bh{padding:22px 22px 0}.box .bb{padding:16px 22px}.box .bf{padding:14px 22px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:10px}
+.box p{color:var(--mute);margin:8px 0 0;font-size:14px}
+.box textarea{width:100%;min-height:120px;font-size:13px}
+.inbox{display:grid;gap:8px}
+.msg{display:flex;gap:14px;padding:15px 18px;align-items:flex-start;border:1px solid var(--line)}
+.msg .dot{flex:none;width:9px;height:9px;border-radius:50%;margin-top:7px;background:var(--off)}
+.msg.unread{border-color:rgba(13,138,128,.35)}
+.msg.unread .dot{background:var(--teal);box-shadow:0 0 8px var(--teal)}
+.msg .t{flex:1;font-weight:600}.msg small{color:var(--mute);font-size:12.5px;white-space:nowrap}
+.via{font-size:13px;color:var(--mute);margin-bottom:14px}
+.empty{padding:40px;text-align:center;color:var(--mute)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,10px);background:var(--s3);border:1px solid rgba(13,138,128,.4);color:var(--ink);padding:12px 18px;border-radius:12px;font-weight:600;z-index:40;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;box-shadow:0 10px 30px rgba(60,40,10,.2);max-width:calc(100% - 32px)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.foot{color:var(--mute);font-size:12.5px;margin-top:28px;max-width:75ch}
+.mtop{display:none}
+.tabs{display:none}
+@media(prefers-reduced-motion:reduce){.pane{animation:none}.btn,.ci,.toast,.tl i,.meter i{transition:none}}
+@media(max-width:1080px){.split,.grid2{grid-template-columns:minmax(0,1fr)}.rcpt{position:static}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+.app{grid-template-columns:minmax(0,1fr)}
+.side{display:none}
+.mtop{display:flex;position:sticky;top:0;z-index:10;align-items:center;gap:10px;padding:10px 16px;background:rgba(245,240,230,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.mtop .brand{padding:0}.mtop .brand small{display:none}
+.mtop .us{margin-left:auto;display:flex;gap:6px}
+.mtop .us button{border:0;background:none;padding:0;cursor:pointer;border-radius:50%}
+.mtop .us button.on .av{background:var(--teal);color:#fff}
+.tabs{display:grid;position:fixed;bottom:0;left:0;right:0;z-index:15;grid-auto-flow:column;grid-auto-columns:1fr;background:rgba(251,247,239,.95);backdrop-filter:blur(14px);border-top:1px solid var(--line2);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+.tabs button{border:0;background:none;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;font-weight:700;padding:6px 2px;cursor:pointer;position:relative;min-height:50px}
+.tabs button.on{color:var(--teal)}
+.tabs svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tabs .c{position:absolute;top:2px;left:calc(50% + 6px);background:var(--red);color:#fff;font-size:10.5px;border-radius:9px;padding:0 5px}
+.main{padding:20px 16px 110px}
+.form{grid-template-columns:minmax(0,1fr)}
+.lights{grid-template-columns:minmax(0,1fr)}
+.hero{padding:22px 20px;grid-template-columns:minmax(0,1fr)}.hero .tl.big{display:none}
+.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{padding:14px 16px}
+.chart{gap:5px;height:180px}.xl{gap:5px;font-size:10.5px}.col .tv{font-size:10px}
+.ci{grid-template-columns:auto minmax(0,1fr);padding:14px}.ci .amt{grid-column:2;text-align:left}
+.stack thead{display:none}.stack tr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;padding:14px;border-bottom:1px solid var(--line)}
+.stack td{border:0;padding:2px 0;grid-column:2}.stack td.cbx{grid-column:1;grid-row:1/span 7}.stack td.n{text-align:left}
+.stack td[data-l]::before{content:attr(data-l)"  ";color:var(--mute);font-size:12px;}
+.toast{bottom:90px}
+}
+
+/* calm, trustworthy overrides */
+body::before{display:none}
+body{background:#f6f2ea;font-size:15px}
+.mono{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:0}
+h1{font-weight:700;letter-spacing:-.015em}h2{font-weight:700;letter-spacing:-.01em}
+.side{background:#fbf8f2}
+.brand{padding:4px 12px}.brand b{font-size:16px;font-weight:700}
+.nav button{border-radius:6px;font-weight:500}
+.nav button.on{background:#ece5d8;font-weight:600}
+.nav button.on::before{display:none}
+.nav .c{font-family:inherit}
+.nav .c.hot,.tabs .c{box-shadow:none}
+.acct button{border-radius:6px}
+.card{border-radius:10px;box-shadow:0 1px 2px rgba(60,40,10,.05)}
+.btn{border-radius:7px;box-shadow:none!important;height:42px;font-weight:600}
+.btn:hover{transform:none;filter:brightness(.94)}
+.btn.amb{background:#e8a200;color:#241600}
+.hero{background:var(--s1);border:1px solid var(--line);padding:26px 28px;display:block}
+.readout{color:var(--ink);font-weight:700;letter-spacing:-.03em;font-size:clamp(40px,5.5vw,56px);text-shadow:none}
+.rcpt .readout{font-size:clamp(36px,4.5vw,46px)}
+.rcpt .top{background:none;border-bottom:1px solid var(--line)}
+.hero .meta b{font-family:inherit}
+.light{border-radius:10px}.light .n{font-family:inherit;font-weight:700;font-size:26px}.light .v{font-family:inherit}
+.light .orb{width:10px;height:10px}
+.chip{border-radius:8px}.chip span{font-family:inherit}
+.chip.on{box-shadow:none;background:#e3f1ef}
+.in{border-radius:7px;background:#fff}
+.in:focus{box-shadow:0 0 0 3px rgba(13,138,128,.15)}
+.sd{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
+.sd.red,.st.red .sd{background:var(--red)}.sd.amber,.st.amber .sd{background:var(--amber)}.sd.green,.st.green .sd{background:var(--green)}.sd.queried,.st.queried .sd{background:var(--violet)}
+.st{gap:7px;font-weight:600;font-size:13px;padding:3px 10px 3px 8px;border-radius:5px}
+.st.red{background:#fbe5e6;color:#a8222f}.st.amber{background:#fdf0d3;color:#7d5200}.st.green{background:#dff2e7;color:#13683f}.st.queried{background:#ece5fa;color:#5a3aa8}
+.ci{grid-template-columns:minmax(0,1fr) auto;border-left:4px solid var(--line2);border-radius:8px}
+.ci:hover{transform:none;border-color:var(--line2)}
+.ci.red{border-left-color:var(--red)}.ci.amber{border-left-color:var(--amber)}.ci.green{border-left-color:var(--green)}.ci.queried{border-left-color:var(--violet)}
+.ci .amt{font-family:inherit;font-weight:700}
+.trk i,.seg .dot,.prog div::before,.chk .d,.col .stk i,.tlog div::before,.msg.unread .dot{box-shadow:none!important}
+.trk{display:none}
+.kpi .v{font-family:inherit;font-weight:700;letter-spacing:-.02em}
+.kpi.glow-t .v,.kpi.glow-r .v,.kpi.glow-a .v{color:var(--ink)}
+.col .tv{font-family:inherit}
+.col .stk{border-radius:3px 3px 0 0}
+.hb .tr i{background:var(--teal)}
+.flagrow{border-radius:8px;background:var(--s1)}
+.seg{border-radius:8px}.seg button{border-radius:6px;font-weight:600}.seg .n{font-family:inherit}
+.tw{border-radius:10px}
+.tag{border-radius:5px;font-weight:600}
+.ph{background:none;align-items:flex-start}
+.pane{animation:none}
+.prog div::before{height:4px}
+.tlog div::before{background:var(--s1);border:2px solid var(--teal);width:8px;height:8px}
+.x{border-radius:6px}
+.box{border-radius:12px}
+.toast{border-radius:8px;background:#1f1b16;color:#fff;border:0}
+.msg{border-radius:8px}.msg.unread .dot{background:var(--teal)}
+.mtop .us button.on .av,.acct button.on .av{background:var(--teal)}
+@media(max-width:760px){.ci{grid-template-columns:minmax(0,1fr)}.ci .amt{grid-column:1}}
+</style>
+</head>
+<body>
+<div class="mtop"><div class="brand" id="mbrand"></div><div class="us" id="mus"></div></div>
+<div class="app">
+ <aside class="side">
+  <div class="brand" id="brand"></div>
+  <nav class="nav" id="nav" aria-label="Main"></nav>
+  <div class="acct"><div class="lbl">Demo · switch user</div><div id="acct" style="display:contents"></div><button class="reset" id="reset">Reset demo data</button></div>
+ </aside>
+ <main class="main" id="app"></main>
+</div>
+<nav class="tabs" id="tabs" aria-label="Main"></nav>
+<div class="sheet" id="sheet"><div class="pane" id="pane" role="dialog" aria-modal="true" aria-label="Claim details"></div></div>
+<div class="modal" id="modal"><div class="box" id="mbox" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const RATE_STD=105,RATE_ENH=157,LIMIT=30;
+const USERS={maya:{id:'maya',name:'Dr Maya Patel',role:'clinician',grade:'ST6',esr:'28106022'},sam:{id:'sam',name:'Sam Okafor',role:'primary',title:'Rota coordinator'},rhi:{id:'rhi',name:'Dr Rhian Hughes',role:'final',title:'Clinical director'}};
+const ACTS=['Weekday extra session','Weekday evening session','Weekend WLI','Educational supervision','Other'];
+const COSTS=['Waiting list specific','Core anaesthetics','Obstetric anaesthesia','Education & training'];
+const PRESETS=[['AM session','Weekday extra session','08:00','13:00'],['PM session','Weekday extra session','13:00','18:00'],['All-day list','Weekday extra session','08:00','18:00'],['Evening list','Weekday evening session','18:00','21:00'],['Extended evening','Weekday evening session','18:00','02:00'],['Weekend WLI','Weekend WLI','08:00','18:00']];
+const LABEL={red:'Unverified',amber:'Primary verified',green:'Final verified',queried:'Queried'};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const gbp=n=>'£'+n.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+const gbp0=n=>'£'+Math.round(n).toLocaleString('en-GB');
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const stamp=d=>iso(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+const dt=s=>new Date(s.slice(0,10)+'T12:00');
+const nice=s=>dt(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+const niceT=s=>nice(s)+' · '+s.slice(11,16);
+const mins=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
+const hrs=n=>(Math.round(n*100)/100).toString();
+
+function pay(c){
+  if(!c.date||!c.start||!c.end)return{std:0,enh:0,amt:0,hrs:0};
+  let s=mins(c.start),e=mins(c.end);if(e<=s)e+=1440;
+  const dow=dt(c.date).getDay(),wkend=dow===0||dow===6,flat=c.activity==='Educational supervision';
+  let std=0,enh=0;
+  for(let t=s;t<e;t++){const h=Math.floor((t%1440)/60);if(!flat&&(wkend||h>=19||h<7))enh++;else std++}
+  std/=60;enh/=60;
+  return{std,enh,hrs:std+enh,amt:Math.round((std*RATE_STD+enh*RATE_ENH)*100)/100,wkend};
+}
+function checks(c,all){
+  const out=[],p=pay(c);
+  const sub=dt(c.submitted||stamp(new Date())),wd=dt(c.date);
+  const age=Math.round((sub-wd)/864e5);
+  if(age>LIMIT)out.push(['bad',`Submitted ${age} days after the shift (limit ${LIMIT})`]);
+  else if(age<0)out.push(['bad','Shift date is in the future']);
+  else out.push(['ok',`Within ${LIMIT}-day limit (${age} day${age===1?'':'s'} after shift)`]);
+  if(c.activity==='Weekend WLI'&&!p.wkend)out.push(['warn','Weekend WLI claimed on a weekday']);
+  if(p.hrs>12)out.push(['warn',`Long shift: ${hrs(p.hrs)} hours`]);
+  const s1=mins(c.start),e1=mins(c.end)<=s1?mins(c.end)+1440:mins(c.end);
+  const clash=all.find(o=>o.id!==c.id&&o.esr===c.esr&&o.date===c.date&&(()=>{const s2=mins(o.start),e2=mins(o.end)<=s2?mins(o.end)+1440:mins(o.end);return s1<e2&&s2<e1})());
+  if(clash)out.push(['bad',`Overlaps claim #${clash.id} (${clash.start}–${clash.end})`]);
+  else out.push(['ok','No overlapping claims for this clinician']);
+  return out;
+}
+
+/* Sample data is written for 23 Nov 2026 and moved forward in whole weeks so weekdays and "recent" still make sense on any later day */
+function seed(){
+  const base=new Date('2026-11-23T12:00'),now=new Date();now.setHours(12,0,0,0);
+  const off=Math.max(0,Math.floor((now-base)/(7*864e5)))*7;
+  const sh=s=>{if(!s)return s;const d=dt(s);d.setDate(d.getDate()+off);return iso(d)+s.slice(10)};
+  const C=(id,clin,esr,grade,activity,date,start,end,details,cost,submitted,status,extra={})=>({id,clin,esr,grade,activity,date,start,end,details,cost,submitted,status,log:[{at:submitted,by:clin,text:'Claim submitted'}],...extra});
+  const pv=at=>({by:'Sam Okafor',at}),fv=at=>({by:'Dr Rhian Hughes',at});
+  const docs=[['Dr Maya Patel','28106022','ST6'],['Dr Ben Carter','10675613','Consultant'],['Dr Aisha Bello','23542852','SAS'],['Dr Owen Price','31104568','Consultant'],['Dr Lucy Hart','26859358','ST7'],['Dr Sam Ngata','10677029','SAS'],['Dr Tom Reid','21717792','Consultant']];
+  const list=[];let r=7,id=4060;const rnd=()=>(r=r*16807%2147483647)/2147483647;
+  const add=(d,o)=>{const x=new Date(d);x.setDate(x.getDate()+o);return iso(x)};
+  for(let back=56;back>=8;back--){
+    const d=new Date(base);d.setDate(d.getDate()-back);const dow=d.getDay();
+    if(rnd()<.45)continue;
+    const doc=docs[Math.floor(rnd()*docs.length)];
+    const pick=dow===0||dow===6?PRESETS[5]:PRESETS[Math.floor(rnd()*5)];
+    const ds=iso(d),s1=add(ds,1)+'T0'+(7+Math.floor(rnd()*3))+':1'+Math.floor(rnd()*6),p1=add(ds,2)+'T10:0'+Math.floor(rnd()*9),f1=add(ds,2+Math.floor(rnd()*3))+'T15:2'+Math.floor(rnd()*9);
+    list.push(C(id++,doc[0],doc[1],doc[2],pick[1],ds,pick[2],pick[3],['Ortho list','General surgery','Gynae WLI','Endoscopy','Urology list','Duty session'][Math.floor(rnd()*6)],pick[1]==='Weekday extra session'?'Core anaesthetics':'Waiting list specific',s1,'green',{pv:pv(p1),fv:fv(f1)}));
+  }
+  list.push(
+    C(4101,'Dr Maya Patel','28106022','ST6','Weekday extra session','2026-11-03','08:00','13:00','Duty am session','Core anaesthetics','2026-11-03T14:10','green',{pv:pv('2026-11-04T09:02'),fv:fv('2026-11-05T16:40')}),
+    C(4103,'Dr Ben Carter','10675613','Consultant','Weekday extra session','2026-11-18','08:00','18:00','Doing a VA shift','Core anaesthetics','2026-11-18T19:20','green',{pv:pv('2026-11-19T08:30'),fv:fv('2026-11-20T12:05')}),
+    C(4104,'Dr Aisha Bello','23542852','SAS','Weekday extra session','2026-11-19','08:00','13:00','DXT','Core anaesthetics','2026-11-19T12:40','red'),
+    C(4105,'Dr Maya Patel','28106022','ST6','Weekday evening session','2026-11-18','18:00','02:00','Lap evening, extended to 02:00','Waiting list specific','2026-11-19T04:12','amber',{pv:pv('2026-11-20T10:15')}),
+    C(4106,'Dr Owen Price','31104568','Consultant','Weekday evening session','2026-11-19','17:00','20:00','Lap evening','Waiting list specific','2026-11-19T06:55','amber',{pv:pv('2026-11-20T10:16')}),
+    C(4107,'Dr Ben Carter','10675613','Consultant','Weekday extra session','2026-11-19','17:00','18:00','IR list, always overruns','Core anaesthetics','2026-11-19T07:30','red'),
+    C(4108,'Dr Lucy Hart','26859358','ST7','Weekday extra session','2026-11-20','08:00','13:00','Duty am session','Core anaesthetics','2026-11-20T13:05','red'),
+    C(4109,'Dr Sam Ngata','10677029','SAS','Weekday extra session','2026-11-20','13:00','18:00','Duty pm session','Core anaesthetics','2026-11-20T18:44','red'),
+    C(4110,'Dr Aisha Bello','23542852','SAS','Weekend WLI','2026-11-21','08:00','18:00','Trauma WLI','Waiting list specific','2026-11-21T19:20','red'),
+    C(4111,'Dr Tom Reid','21717792','Consultant','Weekend WLI','2026-11-21','08:00','18:00','ENT rostered list','Waiting list specific','2026-11-21T18:02','red'),
+    C(4112,'Dr Maya Patel','28106022','ST6','Weekend WLI','2026-11-21','09:00','17:00','PSU WLI Theatre 10, Mr Jones','Waiting list specific','2026-11-22T08:30','red'),
+    C(4113,'Dr Owen Price','31104568','Consultant','Weekday extra session','2026-10-14','08:00','13:00','Duty am session','Core anaesthetics','2026-11-22T21:10','red'),
+    C(4114,'Dr Lucy Hart','26859358','ST7','Weekday extra session','2026-11-20','12:00','17:00','Cover for ortho list','Core anaesthetics','2026-11-21T09:00','queried',{query:{by:'Sam Okafor',at:'2026-11-22T11:30',text:'Overlaps your am duty session (#4108). Please check the times and resubmit.'}})
+  );
+  for(const c of list){
+    if(c.pv)c.log.push({at:c.pv.at,by:c.pv.by,text:'Primary verification'});
+    if(c.fv)c.log.push({at:c.fv.at,by:c.fv.by,text:'Final verification · clinician notified'});
+    if(c.query)c.log.push({at:c.query.at,by:c.query.by,text:'Queried: '+c.query.text});
+    c.date=sh(c.date);c.submitted=sh(c.submitted);if(c.pv)c.pv.at=sh(c.pv.at);if(c.fv)c.fv.at=sh(c.fv.at);if(c.query)c.query.at=sh(c.query.at);c.log.forEach(l=>l.at=sh(l.at));
+  }
+  const notes=[
+    {to:'primary',at:'2026-11-22T21:10',text:'New claim #4113 from Dr Owen Price · Weekday extra session',read:false},
+    {to:'primary',at:'2026-11-22T08:30',text:'New claim #4112 from Dr Maya Patel · Weekend WLI',read:false},
+    {to:'final',at:'2026-11-20T10:16',text:'#4106 primary verified by Sam Okafor · ready for final verification',read:false},
+    {to:'final',at:'2026-11-20T10:15',text:'#4105 primary verified by Sam Okafor · ready for final verification',read:false},
+    {to:'maya',at:'2026-11-20T10:15',text:'Claim #4105 is amber · primary verified by Sam Okafor',read:false},
+    {to:'maya',at:'2026-11-05T16:40',text:'Claim #4101 is green · final verified and sent to payroll',read:true}
+  ];notes.forEach(n=>n.at=sh(n.at));
+  return{claims:list,next:4115,notes};
+}
+let S;
+try{S=JSON.parse(localStorage.getItem('bankclaims-v2'))}catch(e){}
+if(!S||!S.claims)S=seed();
+const save=()=>{try{localStorage.setItem('bankclaims-v2',JSON.stringify(S))}catch(e){}};
+let me=USERS.maya,filter='all',q='',sel=new Set(),openId=null,editing=null,view='home',preset=-1;
+try{const r=localStorage.getItem('bankclaims-role');if(USERS[r])me=USERS[r]}catch(e){}
+const $=id=>document.getElementById(id);
+const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),2800)};
+const myKey=()=>me.role==='clinician'?me.id:me.role;
+const notify=(to,text)=>S.notes.unshift({to,at:stamp(new Date()),text,read:false});
+const log=(c,text)=>c.log.push({at:stamp(new Date()),by:me.name,text});
+const clean=c=>!checks(c,S.claims).some(x=>x[0]!=='ok');
+const tl=(st,big)=>big?'':`<span class="sd ${st}" aria-hidden="true"></span>`;
+const stc=st=>`<span class="st ${st}"><span class="sd"></span>${LABEL[st]}</span>`;
+const ini=n=>n.replace(/^Dr /,'').split(' ').map(w=>w[0]).join('').slice(0,2);
+const COL={red:'var(--red)',amber:'var(--amber)',green:'var(--green)',queried:'var(--violet)'};
+const trk=st=>{const n={red:1,amber:2,green:3,queried:1}[st];return`<div class="trk">${[1,2,3].map(i=>`<i style="${i<=n?`background:${st==='queried'?COL.queried:COL[['','red','amber','green'][n]]};box-shadow:0 0 8px ${st==='queried'?COL.queried:COL[['','red','amber','green'][n]]}`:''}"></i>`).join('')}</div>`};
+const IC={home:'<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/>',plus:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',inbox:'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',queue:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',chart:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',dl:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>'};
+const ic=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
+const brandHTML=`<div><b>Bank Claims</b><small>Department of Anaesthetics</small></div>`;
+const unread=()=>S.notes.filter(n=>n.to===myKey()&&!n.read).length;
+const daysAgo=(s,n)=>(Date.now()-dt(s))/864e5<=n;
+
+function navItems(){
+  const u=unread(),clin=me.role==='clinician';
+  if(clin){const qd=S.claims.filter(c=>c.esr===me.esr&&c.status==='queried').length;
+    return[['home','home','Home',''],['new','plus','New claim',''],['mine','list','My claims',qd?`<span class="c hot">${qd}</span>`:''],['inbox','inbox','Inbox',u?`<span class="c hot">${u}</span>`:'']]}
+  const qn=S.claims.filter(c=>c.status===(me.role==='primary'?'red':'amber')).length;
+  return[['overview','chart','Overview',''],['queue','queue','Verify',qn?`<span class="c">${qn}</span>`:''],['inbox','inbox','Inbox',u?`<span class="c hot">${u}</span>`:'']];
+}
+function render(){
+  const clin=me.role==='clinician';
+  if(clin&&!['home','new','mine','inbox'].includes(view))view='home';
+  if(!clin&&!['overview','queue','inbox'].includes(view))view='overview';
+  const items=navItems();
+  $('nav').innerHTML=items.map(([k,i,l,c])=>`<button data-view="${k}" class="${view===k?'on':''}">${ic(i)}${l}${c}</button>`).join('');
+  $('tabs').innerHTML=items.map(([k,i,l,c])=>`<button data-view="${k}" class="${view===k?'on':''}">${ic(i)}${l}${c?c.replace(/class="c[^"]*"/,'class="c"'):''}</button>`).join('');
+  const role=x=>x.role==='clinician'?'Clinician · '+x.grade:x.role==='primary'?'Primary verifier':'Final verifier';
+  $('acct').innerHTML=Object.values(USERS).map(x=>`<button data-user="${x.id}" class="${x.id===me.id?'on':''}"><span class="av">${esc(ini(x.name))}</span><span class="who">${esc(x.name)}<small>${role(x)}</small></span></button>`).join('');
+  $('mus').innerHTML=Object.values(USERS).map(x=>`<button data-user="${x.id}" class="${x.id===me.id?'on':''}" aria-label="Switch to ${esc(x.name)}, ${role(x)}"><span class="av">${esc(ini(x.name))}</span></button>`).join('');
+  ({home:renderHome,new:renderNew,mine:renderMine,inbox:renderInbox,overview:renderOverview,queue:renderQueue})[view]();
+  save();
+}
+const head=(t,p,right='')=>`<div class="head"><div><h1>${t}</h1><p>${p}</p></div><div style="display:flex;gap:10px;flex-wrap:wrap">${right}</div></div>`;
+
+function claimCards(list){
+  return`<div class="cl">${list.map(c=>{const p=pay(c);return`<button class="card ci ${c.status}" data-open="${c.id}">${tl(c.status,true)}<div><div class="when">${esc(nice(c.date))} <span class="mono sub">${esc(c.start)}–${esc(c.end)}</span></div><div>${esc(c.activity)} <span class="sub">· #${c.id}</span></div><div class="sub">${c.status==='queried'?'<span style="color:var(--violet);font-weight:700">Queried, tap to fix and resubmit</span>':esc(LABEL[c.status])}</div>${trk(c.status)}</div><div class="amt">${gbp(p.amt)}</div></button>`}).join('')||'<div class="card empty">No claims yet</div>'}</div>`;
+}
+
+function renderHome(){
+  const mine=S.claims.filter(c=>c.esr===me.esr);
+  const sum=f=>mine.filter(f).reduce((s,c)=>s+pay(c).amt,0);
+  const appr=sum(c=>c.status==='green'&&daysAgo(c.date,30)),prog=sum(c=>c.status!=='green');
+  const cnt=st=>mine.filter(c=>st.includes(c.status)).length;
+  const top=mine.find(c=>c.status==='queried')?'queried':mine.some(c=>c.status==='red')?'red':mine.some(c=>c.status==='amber')?'amber':'green';
+  $('app').innerHTML=`${head(esc(me.name),`${esc(me.grade)} · ESR <span class="mono">${esc(me.esr)}</span> · signed in with NHS.net`,`<button class="btn" data-view="new">${ic('plus')}New claim</button>`)}
+  <section class="card hero"><div><h3>Approved for payment · last 30 days</h3><div class="readout">${gbp(appr)}</div><div class="meta"><span>In progress <b>${gbp(prog)}</b></span><span>Claims <b>${mine.length}</b></span></div></div>${tl(top,true)}</section>
+  <div class="lights">${[['red','Awaiting verification',['red','queried'],'var(--red)'],['amber','Primary verified',['amber'],'var(--amber)'],['green','Final verified',['green'],'var(--green)']].map(([k,l,sts,c])=>`<button class="card light" data-view="mine"><span class="orb" style="background:${c}"></span><div><div class="n">${cnt(sts)}</div><div class="l">${l}</div></div><span class="v">${gbp0(sum(x=>sts.includes(x.status)))}</span></button>`).join('')}</div>
+  <section class="sect"><div class="hd"><h2>Quick claim</h2><span class="sub">One tap fills the form</span></div><div class="presets">${PRESETS.map((p,i)=>`<button class="chip" data-preset="${i}"><b>${p[0]}</b><span>${p[2]}–${p[3]}</span></button>`).join('')}</div></section>
+  <section class="sect"><div class="hd"><h2>Recent claims</h2><button class="btn sec" data-view="mine">View all</button></div>${claimCards(mine.sort((a,b)=>b.submitted.localeCompare(a.submitted)).slice(0,4))}</section>
+  <p class="foot">Prototype with sample clinicians and claims, saved only in this browser. Rates from the current claims list: £105/hr standard, £157/hr after 19:00 and at weekends.</p>`;
+}
+
+function blank(){return{activity:'Weekday extra session',date:iso(new Date()),start:'08:00',end:'13:00',details:'',cost:'Core anaesthetics'}}
+let draft=blank();
+
+function renderNew(){
+  const f=draft;
+  $('app').innerHTML=`${head(editing?`Fix claim <span class="mono" style="color:var(--mute)">#${editing}</span>`:'New claim',editing?'Make the change and resubmit. It goes back to the rota team.':'Pay and checks update as you type. The rota team is notified when you submit.',editing?'<button class="btn sec" id="cancelEdit">Cancel</button>':'')}
+  <div class="split">
+   <form class="card formc" id="form" novalidate>
+    <h3>Start from a preset</h3>
+    <div class="presets" style="margin-top:10px">${PRESETS.map((p,i)=>`<button type="button" class="chip ${preset===i?'on':''}" data-preset="${i}"><b>${p[0]}</b><span>${p[2]}–${p[3]}</span></button>`).join('')}</div>
+    <div class="form">
+     <div class="full"><label for="activity">Activity</label><select class="in" id="activity">${ACTS.map(a=>`<option ${a===f.activity?'selected':''}>${a}</option>`).join('')}</select></div>
+     <div class="full"><label for="date">Date worked</label><input class="in" type="date" id="date" value="${esc(f.date)}"></div>
+     <div><label for="start">Start</label><input class="in" type="time" id="start" value="${esc(f.start)}"></div>
+     <div><label for="end">Finish</label><input class="in" type="time" id="end" value="${esc(f.end)}"><div class="hint">Past midnight is handled</div></div>
+     <div class="full"><label for="details">List, theatre or consultant</label><textarea class="in" id="details" placeholder="PSU WLI, Theatre 10, Mr Jones">${esc(f.details)}</textarea></div>
+     <div class="full"><label for="cost">Cost code</label><select class="in" id="cost">${COSTS.map(a=>`<option ${a===f.cost?'selected':''}>${a}</option>`).join('')}</select></div>
+     <div class="full"><button class="btn" type="submit" style="width:100%;height:50px;font-size:16px">${editing?'Resubmit claim':'Submit claim'}</button></div>
+    </div>
+   </form>
+   <aside class="card rcpt" id="rcpt" aria-live="polite"></aside>
+  </div>`;
+  const form=$('form'),sync=()=>{for(const k of['activity','date','start','end','details','cost'])draft[k]=$(k).value;renderRcpt()};
+  form.addEventListener('input',()=>{preset=-1;form.querySelectorAll('.chip.on').forEach(c=>c.classList.remove('on'));sync()});
+  form.addEventListener('submit',e=>{e.preventDefault();sync();submit()});
+  if(editing)$('cancelEdit').onclick=()=>{editing=null;draft=blank();view='mine';render()};
+  renderRcpt();
+}
+function renderRcpt(){
+  const c={...draft,esr:me.esr,id:editing||0},p=pay(c),ck=c.date&&c.start&&c.end?checks(c,S.claims):[];
+  const w=p.hrs?p.std/p.hrs*100:0,why=p.wkend&&c.activity!=='Educational supervision'?'weekend':'after 19:00';
+  $('rcpt').innerHTML=`<div class="top"><h3>You'll be paid</h3><div class="readout">${gbp(p.amt)}</div><div class="sub">${hrs(p.hrs)} hours · calculated automatically</div>
+   <div class="meter"><i style="width:${w}%;background:var(--blue)"></i><i style="width:${100-w}%;background:var(--teal)"></i></div>
+   <div class="leg"><span><i style="background:var(--blue)"></i>Standard ${hrs(p.std)}h</span><span><i style="background:var(--teal)"></i>Enhanced ${hrs(p.enh)}h</span></div></div>
+   <div class="rows"><div class="r"><span>Standard · ${hrs(p.std)}h × £${RATE_STD}</span><span class="mono">${gbp(p.std*RATE_STD)}</span></div><div class="r"><span>Enhanced · ${hrs(p.enh)}h × £${RATE_ENH} <span class="sub">${why}</span></span><span class="mono">${gbp(p.enh*RATE_ENH)}</span></div><div class="r"><b>Total</b><b class="mono">${gbp(p.amt)}</b></div></div>
+   <div class="chks"><h3 style="margin-bottom:8px">Checked before it's sent</h3>${ck.map(([k,t])=>`<div class="chk ${k}"><span class="d"></span><span>${esc(t)}</span></div>`).join('')}</div>`;
+}
+function submit(){
+  const f=draft;
+  if(!f.date||!f.start||!f.end){toast('Add the date, start and finish times');return}
+  if(!f.details.trim()){toast('Add the list, theatre or consultant');$('details').focus();return}
+  const now=stamp(new Date());
+  if(editing){
+    const c=S.claims.find(x=>x.id===editing);Object.assign(c,f,{status:'red',submitted:now,query:null,pv:null,fv:null});log(c,'Edited and resubmitted');
+    notify('primary',`Claim #${c.id} resubmitted by ${me.name} after query`);toast(`#${c.id} resubmitted · rota team notified`);editing=null;
+  }else{
+    const c={id:S.next++,clin:me.name,esr:me.esr,grade:me.grade,...f,submitted:now,status:'red',log:[{at:now,by:me.name,text:'Claim submitted'}]};
+    S.claims.push(c);notify('primary',`New claim #${c.id} from ${me.name} · ${c.activity}`);toast(`Claim #${c.id} submitted · rota team notified`);
+  }
+  draft=blank();preset=-1;view='mine';render();
+}
+function renderMine(){
+  const mine=S.claims.filter(c=>c.esr===me.esr).sort((a,b)=>(a.status==='queried'?-1:0)-(b.status==='queried'?-1:0)||b.date.localeCompare(a.date));
+  const t=sts=>mine.filter(c=>sts.includes(c.status)).reduce((s,c)=>s+pay(c).amt,0);
+  $('app').innerHTML=head('My claims',`<span class="mono">${gbp(t(['green']))}</span> approved · <span class="mono">${gbp(t(['red','amber','queried']))}</span> in progress`,`<button class="btn" data-view="new">${ic('plus')}New claim</button>`)+claimCards(mine)+`<p class="foot">Red: waiting for the rota team. Amber: primary verified. Green: final verified and sent to payroll. Violet: queried, needs your edit.</p>`;
+}
+function renderInbox(){
+  const mine=S.notes.filter(n=>n.to===myKey());
+  $('app').innerHTML=head('Inbox',`${unread()} unread`,mine.some(n=>!n.read)?'<button class="btn sec" id="markAll">Mark all read</button>':'')+`<div class="via">In the live app each one also arrives as a Teams message and an NHS.net email.</div><div class="inbox">${mine.map(n=>`<div class="card msg ${n.read?'':'unread'}"><span class="dot"></span><div class="t">${esc(n.text)}</div><small class="mono">${esc(niceT(n.at))}</small></div>`).join('')||'<div class="card empty">Nothing yet</div>'}</div>`;
+  const m=$('markAll');if(m)m.onclick=()=>{mine.forEach(n=>n.read=true);render()};
+}
+
+function renderOverview(){
+  const all=S.claims,target=me.role==='primary'?'red':'amber';
+  const waiting=all.filter(c=>c.status===target).length;
+  const appr=all.filter(c=>c.status==='green'&&daysAgo(c.date,30)).reduce((s,c)=>s+pay(c).amt,0);
+  const pend=all.filter(c=>c.status!=='green').reduce((s,c)=>s+pay(c).amt,0);
+  const durs=all.filter(c=>c.fv).map(c=>(new Date(c.fv.at)-new Date(c.submitted))/864e5).sort((a,b)=>a-b);
+  const med=durs.length?durs[Math.floor(durs.length/2)]:0;
+  const flagged=all.filter(c=>c.status!=='green'&&!clean(c));
+  const mon=new Date();mon.setHours(0,0,0,0);mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
+  const weeks=[...Array(8)].map((_,i)=>{const s=new Date(mon);s.setDate(s.getDate()-7*(7-i));const e=new Date(s);e.setDate(e.getDate()+7);const cs=all.filter(c=>{const d=dt(c.date);return d>=s&&d<e});const by=k=>cs.filter(c=>k.includes(c.status)).reduce((a,c)=>a+pay(c).amt,0);return{s,g:by(['green']),a:by(['amber']),r:by(['red','queried'])}});
+  const mx=Math.max(1,...weeks.map(w=>w.g+w.a+w.r));
+  const acts=ACTS.map(a=>({a,v:all.filter(c=>c.activity===a&&daysAgo(c.date,60)).reduce((s,c)=>s+pay(c).amt,0)})).filter(x=>x.v).sort((a,b)=>b.v-a.v);
+  const amx=Math.max(1,...acts.map(x=>x.v));
+  $('app').innerHTML=`${head('Department overview',`${esc(me.name)} · ${esc(me.title)}`,`<button class="btn ${me.role==='primary'?'amb':'grn'}" data-view="queue">${ic('queue')}Verify ${waiting} claim${waiting===1?'':'s'}</button>`)}
+  <div class="kpis">
+   <div class="card kpi ${me.role==='primary'?'glow-r':'glow-a'}"><h3>Waiting for you</h3><div class="v">${waiting}</div><div class="s">${me.role==='primary'?'Red claims to primary verify':'Amber claims to final verify'}</div></div>
+   <div class="card kpi glow-t"><h3>Approved · 30 days</h3><div class="v">${gbp0(appr)}</div><div class="s">Final verified, sent to payroll</div></div>
+   <div class="card kpi"><h3>In the pipeline</h3><div class="v">${gbp0(pend)}</div><div class="s">${all.filter(c=>c.status!=='green').length} claims not yet green</div></div>
+   <div class="card kpi"><h3>Median time to green</h3><div class="v">${med.toFixed(1)}<span style="font-size:.5em;color:var(--mute)"> days</span></div><div class="s">From submission to final sign-off</div></div>
+  </div>
+  <div class="grid2">
+   <section class="card pad wk"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h2>Bank spend by week worked</h2><div class="leg" style="margin:0"><span><i style="background:var(--green)"></i>Final</span><span><i style="background:var(--amber)"></i>Primary</span><span><i style="background:var(--red)"></i>Unverified</span></div></div>
+    <div class="chart">${weeks.map(w=>{const t=w.g+w.a+w.r;return`<div class="col"><div class="tv">${t?(t>=1000?'£'+(t/1000).toFixed(1)+'k':gbp0(t)):''}</div><div class="stk" style="height:${t/mx*100}%">${[['g','var(--green)'],['a','var(--amber)'],['r','var(--red)']].map(([k,c])=>w[k]?`<i style="height:${w[k]/t*100}%;background:${c};box-shadow:0 0 12px -2px ${c}"></i>`:'').join('')}</div></div>`}).join('')}</div>
+    <div class="xl">${weeks.map(w=>`<span>${w.s.getDate()} ${w.s.toLocaleDateString('en-GB',{month:'short'})}</span>`).join('')}</div></section>
+   <section class="card pad"><h2>Spend by activity · 60 days</h2><div class="hb">${acts.map(x=>`<div class="row"><span>${esc(x.a)}</span><span class="mono">${gbp0(x.v)}</span><div class="tr"><i style="width:${x.v/amx*100}%"></i></div></div>`).join('')}</div>
+    <h2 style="margin-top:26px">Needs attention</h2><div class="flags">${flagged.map(c=>`<button class="flagrow" data-open="${c.id}">${tl(c.status)}<div style="flex:1"><b>${esc(c.clin)}</b> <span class="sub mono">#${c.id}</span><div class="sub">${esc(checks(c,all).find(x=>x[0]!=='ok')[1])}</div></div></button>`).join('')||'<div class="sub">No flagged claims</div>'}</div></section>
+  </div>
+  <p class="foot">Sample data. In the live app these figures come straight from the claims database, and the payroll export lives under Verify.</p>`;
+}
+
+function renderQueue(){
+  const all=S.claims,count=st=>all.filter(c=>c.status===st).length;
+  const target=me.role==='primary'?'red':'amber';
+  let rows=all.filter(c=>filter==='all'?c.status!=='green'||daysAgo(c.date,14):c.status===filter);
+  if(q)rows=rows.filter(c=>(c.clin+' '+c.activity+' '+c.details+' '+c.id+' '+c.esr).toLowerCase().includes(q.toLowerCase()));
+  const order=me.role==='primary'?{red:0,queried:1,amber:2,green:3}:{amber:0,red:1,queried:2,green:3};
+  rows.sort((a,b)=>order[a.status]-order[b.status]||a.date.localeCompare(b.date));
+  const eligible=[...sel].map(id=>all.find(c=>c.id===id)).filter(c=>c&&c.status===target&&clean(c));
+  const F=[['all','All','',null],['red','Unverified','var(--red)',count('red')],['amber','Primary','var(--amber)',count('amber')],['green','Final','var(--green)',count('green')],['queried','Queried','var(--violet)',count('queried')]];
+  $('app').innerHTML=`${head(me.role==='primary'?'Primary verification':'Final verification',`${count(target)} claim${count(target)===1?'':'s'} waiting for you · ${me.role==='primary'?'red to amber':'amber to green'}`,`<button class="btn sec" id="export">${ic('dl')}Payroll export</button>`)}
+  <div class="seg" role="tablist">${F.map(([k,l,c,n])=>`<button data-f="${k}" class="${filter===k?'on':''}">${c?`<span class="dot" style="background:${c};box-shadow:0 0 8px ${c}"></span>`:''}${l}${n!==null?` <span class="n">${n}</span>`:''}</button>`).join('')}</div>
+  <div class="tools"><div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="in" id="q" type="search" placeholder="Search clinician, ESR, list or claim #" value="${esc(q)}" aria-label="Search claims"></div>
+   <button class="btn ${me.role==='primary'?'amb':'grn'}" id="bulk" ${eligible.length?'':'disabled'}>${me.role==='primary'?'Primary':'Final'} verify${eligible.length?' '+eligible.length:''} selected</button></div>
+  <div class="tw"><table class="stack"><thead><tr><th style="width:44px"><input type="checkbox" class="cb" id="all" aria-label="Select all clean claims"></th><th>Status</th><th>Clinician</th><th>Date worked</th><th>Activity</th><th>Checks</th><th class="n">Hours</th><th class="n">Amount</th></tr></thead>
+  <tbody>${rows.map(c=>{const p=pay(c),ck=checks(c,all).filter(x=>x[0]!=='ok');return`<tr data-open="${c.id}" class="${sel.has(c.id)?'sel':''}">
+   <td class="cbx"><input type="checkbox" class="cb" data-sel="${c.id}" ${sel.has(c.id)?'checked':''} ${c.status===target?'':'disabled'} aria-label="Select claim ${c.id}"></td>
+   <td>${stc(c.status)}</td>
+   <td><b>${esc(c.clin)}</b><div class="sub"><span class="mono">#${c.id}</span> · ${esc(c.grade)}</div></td>
+   <td class="nowrap">${esc(nice(c.date))}<div class="sub mono">${esc(c.start)}–${esc(c.end)}</div></td>
+   <td>${esc(c.activity)}<div class="sub">${esc(c.details)}</div></td>
+   <td>${ck.length?ck.map(x=>`<span class="tag ${x[0]}">${esc(x[1].split(' (')[0])}</span>`).join(''):'<span class="tag clean">Clean</span>'}</td>
+   <td class="n mono" data-l="Hours">${hrs(p.hrs)}</td><td class="n mono" data-l="Amount"><b>${gbp(p.amt)}</b></td></tr>`}).join('')||'<tr><td colspan="8"><div class="empty">No claims match</div></td></tr>'}</tbody></table></div>
+  <p class="foot">Only claims that pass every check can be verified in bulk. Flagged claims are opened and checked one by one.</p>`;
+  $('q').oninput=e=>{q=e.target.value;const pos=e.target.selectionStart;render();const i=$('q');i.focus();i.setSelectionRange(pos,pos)};
+  document.querySelectorAll('[data-sel]').forEach(b=>b.onchange=()=>{const id=+b.dataset.sel;b.checked?sel.add(id):sel.delete(id);render()});
+  const cleanT=rows.filter(c=>c.status===target&&clean(c));
+  $('all').checked=cleanT.length>0&&cleanT.every(c=>sel.has(c.id));
+  $('all').onchange=e=>{cleanT.forEach(c=>e.target.checked?sel.add(c.id):sel.delete(c.id));render()};
+  $('bulk').onclick=()=>{eligible.forEach(c=>verify(c,true));sel.clear();toast(`${eligible.length} claim${eligible.length===1?'':'s'} → ${me.role==='primary'?'amber':'green'}`);render()};
+  $('export').onclick=exportCSV;
+}
+
+function verify(c,quiet){
+  const now=stamp(new Date());
+  if(me.role==='primary'&&c.status==='red'){c.status='amber';c.pv={by:me.name,at:now};log(c,'Primary verification');notify('final',`#${c.id} primary verified by ${me.name} · ready for final verification`);if(c.esr===USERS.maya.esr)notify('maya',`Claim #${c.id} is amber · primary verified by ${me.name}`)}
+  else if(me.role==='final'&&c.status==='amber'){if(c.pv&&c.pv.by===me.name)return;c.status='green';c.fv={by:me.name,at:now};log(c,'Final verification · clinician notified');if(c.esr===USERS.maya.esr)notify('maya',`Claim #${c.id} is green · final verified and sent to payroll`)}
+  if(!quiet)toast(`Claim #${c.id} ${c.status==='green'?'fully verified. Clinician notified':'primary verified. Sent for final verification'}`);
+}
+function openClaim(id){
+  openId=id;const c=S.claims.find(x=>x.id===id);if(!c)return;
+  const p=pay(c),ck=checks(c,S.claims),isClin=me.role==='clinician';
+  const s1=c.status==='queried'?'q1':'r1',s2=['amber','green'].includes(c.status)?'a1':'',s3=c.status==='green'?'g1':'';
+  let acts='',msg='';
+  if(!isClin){
+    if(me.role==='primary'&&c.status==='red')acts=`<button class="btn amb" data-act="verify" style="flex:1">Confirm primary verification</button><button class="btn vio" data-act="query">Query</button>`;
+    else if(me.role==='final'&&c.status==='amber')acts=`<button class="btn grn" data-act="verify" style="flex:1">Confirm final verification</button><button class="btn vio" data-act="query">Query</button>`;
+    else msg={red:'Waiting for primary verification by the rota team.',amber:'Primary verified. Waiting for final verification.',green:'Fully verified and included in the payroll export.',queried:'Returned to the clinician to correct and resubmit.'}[c.status];
+  }else if(c.status==='queried')acts=`<button class="btn" data-act="edit" style="flex:1">Fix and resubmit</button>`;
+  $('pane').innerHTML=`<div class="ph">${tl(c.status,true)}<div><div class="sub mono">Claim #${c.id}</div><h2>${esc(c.activity)}</h2>${stc(c.status)}</div><button class="x" data-act="close" aria-label="Close">×</button></div>
+   <div class="pb">
+    <div class="prog"><div class="${s1}"><b>${c.status==='queried'?'Queried':'Submitted'}</b>${esc(niceT(c.status==='queried'&&c.query?c.query.at:c.submitted))}</div><div class="${s2}"><b>Primary</b>${c.pv?esc(c.pv.by):'Pending'}</div><div class="${s3}"><b>Final</b>${c.fv?esc(c.fv.by):'Pending'}</div></div>
+    ${c.query&&c.status==='queried'?`<div class="qbox"><b>${esc(c.query.by)} asked:</b><br>${esc(c.query.text)}</div>`:''}
+    <dl class="dl"><dt>Clinician</dt><dd>${esc(c.clin)} · ${esc(c.grade)}</dd><dt>ESR</dt><dd class="mono">${esc(c.esr)}</dd><dt>Worked</dt><dd>${esc(nice(c.date))} · <span class="mono">${esc(c.start)}–${esc(c.end)}</span></dd><dt>Details</dt><dd>${esc(c.details)}</dd><dt>Cost code</dt><dd>${esc(c.cost)}</dd></dl>
+    <div><h3>Pay</h3><div class="r"><span>Standard · ${hrs(p.std)}h × £${RATE_STD}</span><span class="mono">${gbp(p.std*RATE_STD)}</span></div><div class="r"><span>Enhanced · ${hrs(p.enh)}h × £${RATE_ENH}</span><span class="mono">${gbp(p.enh*RATE_ENH)}</span></div><div class="r"><b>Total</b><b class="mono" style="color:var(--teal);font-size:18px">${gbp(p.amt)}</b></div></div>
+    <div><h3 style="margin-bottom:8px">Automatic checks</h3>${ck.map(([k,t])=>`<div class="chk ${k}"><span class="d"></span><span>${esc(t)}</span></div>`).join('')}</div>
+    <div><h3 style="margin-bottom:12px">Audit trail</h3><div class="tlog">${c.log.slice().reverse().map(l=>`<div>${esc(l.text)}<small>${esc(l.by)} · <span class="mono">${esc(niceT(l.at))}</span></small></div>`).join('')}</div></div>
+    ${!isClin?'<p class="rule">Two-person rule: primary and final verification are given by different people, and nobody can verify their own claim.</p>':''}
+   </div>${acts||msg?`<div class="pf">${acts||`<span class="sub">${msg}</span>`}</div>`:''}`;
+  $('sheet').classList.add('open');$('pane').querySelector('[data-act=close]').focus();
+}
+function closeClaim(){openId=null;$('sheet').classList.remove('open')}
+const closeModal=()=>$('modal').classList.remove('open');
+function askQuery(c){
+  $('mbox').innerHTML=`<div class="bh"><h2>Query claim <span class="mono">#${c.id}</span></h2><p>${esc(c.clin)} is notified straight away and can fix and resubmit. The claim goes back to red.</p></div>
+  <div class="bb"><label for="qtext" style="font-weight:700;font-size:13px;color:var(--ink2);display:block;margin-bottom:8px">What needs checking?</label><textarea class="in" id="qtext" placeholder="Finish time doesn't match the theatre log" style="font-size:15px"></textarea></div>
+  <div class="bf"><button class="btn sec" id="qcancel">Cancel</button><button class="btn" id="qsend">Send query</button></div>`;
+  $('modal').classList.add('open');$('qtext').focus();
+  $('qcancel').onclick=closeModal;
+  $('qsend').onclick=()=>{const t=$('qtext').value.trim();if(!t){$('qtext').focus();return}
+    c.status='queried';c.query={by:me.name,at:stamp(new Date()),text:t};c.pv=null;log(c,'Queried: '+t);
+    if(c.esr===USERS.maya.esr)notify('maya',`Claim #${c.id} was queried by ${me.name}: ${t}`);
+    closeModal();toast(`#${c.id} returned to ${c.clin}`);openClaim(c.id);render()};
+}
+function exportCSV(){
+  const g=S.claims.filter(c=>c.status==='green');
+  const head=['ESR','Name','Grade','Date','Start','End','Activity','Standard hrs','Enhanced hrs','Amount','Cost code','Final verified by','Final verified at'];
+  const cell=v=>{v=String(v??'');return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const csv=[head,...g.map(c=>{const p=pay(c);return[c.esr,c.clin,c.grade,c.date,c.start,c.end,c.activity,p.std.toFixed(2),p.enh.toFixed(2),p.amt.toFixed(2),c.cost,c.fv?.by,c.fv?.at]})].map(r=>r.map(cell).join(',')).join('\n');
+  $('mbox').innerHTML=`<div class="bh"><h2>Payroll export</h2><p>${g.length} final-verified claims · <span class="mono">${gbp(g.reduce((s,c)=>s+pay(c).amt,0))}</span>. The live app downloads this as a CSV in the layout agreed with ESR payroll support.</p></div>
+  <div class="bb"><textarea class="in mono" id="csv" readonly>${esc(csv)}</textarea></div>
+  <div class="bf"><button class="btn sec" id="mclose">Close</button><button class="btn" id="copy">Copy CSV</button></div>`;
+  $('modal').classList.add('open');$('mclose').onclick=closeModal;
+  $('copy').onclick=()=>{navigator.clipboard.writeText(csv).then(()=>toast('CSV copied'),()=>{$('csv').select();toast('Select and copy the text')})};
+}
+
+document.addEventListener('click',e=>{
+  const pr=e.target.closest('[data-preset]');if(pr){const p=PRESETS[+pr.dataset.preset];preset=+pr.dataset.preset;Object.assign(draft,{activity:p[1],start:p[2],end:p[3]});if(p[1]==='Weekend WLI'){const d=dt(draft.date);if(d.getDay()!==0&&d.getDay()!==6){d.setDate(d.getDate()-((d.getDay()+1)%7));draft.date=iso(d)}}view='new';render();return}
+  const v=e.target.closest('[data-view]');if(v){view=v.dataset.view;closeClaim();render();scrollTo({top:0});return}
+  const u=e.target.closest('[data-user]');if(u){me=USERS[u.dataset.user];try{localStorage.setItem('bankclaims-role',me.id)}catch(x){}filter='all';q='';sel.clear();editing=null;view=me.role==='clinician'?'home':'overview';closeClaim();render();scrollTo({top:0});return}
+  const f=e.target.closest('[data-f]');if(f){filter=f.dataset.f;render();return}
+  if(e.target.closest('[data-sel],#all'))return;
+  const o=e.target.closest('[data-open]');if(o){openClaim(+o.dataset.open);return}
+  const a=e.target.closest('[data-act]');if(!a)return;
+  const c=S.claims.find(x=>x.id===openId);
+  if(a.dataset.act==='close')closeClaim();
+  if(a.dataset.act==='verify'&&c){verify(c);openClaim(c.id);render()}
+  if(a.dataset.act==='query'&&c)askQuery(c);
+  if(a.dataset.act==='edit'&&c){editing=c.id;draft={activity:c.activity,date:c.date,start:c.start,end:c.end,details:c.details,cost:c.cost};closeClaim();view='new';render();scrollTo({top:0})}
+});
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeClaim()});
+$('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('modal').classList.contains('open')?closeModal():closeClaim()}});
+$('reset').onclick=()=>{S=seed();editing=null;draft=blank();sel.clear();closeClaim();render();toast('Demo data reset')};
+$('brand').innerHTML=brandHTML;$('mbrand').innerHTML=brandHTML;
+view=me.role==='clinician'?'home':'overview';
+render();
+}
+</script>
+</body>
+</html>
