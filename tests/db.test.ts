@@ -30,7 +30,7 @@ const as = <T>(who: string, fn: Parameters<typeof withUser<T>>[2]) => withUser<T
 
 async function submit(who: string, date = "2026-11-16", start = "08:00", end = "13:00", corrects: number | null = null): Promise<number> {
   return as(who, async (tx) => {
-    const [r] = await tx`select bank.submit_claim('Weekday extra session', ${date}, ${start}, ${end}, 'Ortho list', 'Core anaesthetics', 5, 0, 525, ${corrects}) as id`;
+    const [r] = await tx`select bank.submit_claim('Weekday extra session', ${date}, ${start}, ${end}, 'Ortho list', 'Core anaesthetics', 5, 0, 105, 157, 525, ${corrects}) as id`;
     return Number(r.id);
   });
 }
@@ -87,7 +87,7 @@ describe.skipIf(!ADMIN_URL)("database rules", () => {
 
   it("rejects unknown cost codes", async () => {
     await expect(
-      as("maya", (tx) => tx`select bank.submit_claim('Other', '2026-11-16', '08:00', '09:00', 'x', 'Made up', 1, 0, 105)`),
+      as("maya", (tx) => tx`select bank.submit_claim('Other', '2026-11-16', '08:00', '09:00', 'x', 'Made up', 1, 0, 105, 157, 105)`),
     ).rejects.toThrow(/Unknown cost code/);
   });
 
@@ -137,8 +137,8 @@ describe.skipIf(!ADMIN_URL)("database rules", () => {
   it("two-person rule: nobody verifies their own claim", async () => {
     // A claim belonging to a verifier (inserted directly as the owner)
     const [c] = await owner`
-      insert into bank.claims (clinician_id, activity, work_date, start_time, end_time, details, cost_code, std_hours, enh_hours, amount)
-      values (${U.sam}, 'Other', '2026-11-16', '08:00', '09:00', 'x', 'Core anaesthetics', 1, 0, 105) returning id`;
+      insert into bank.claims (clinician_id, activity, work_date, start_time, end_time, details, cost_code, std_hours, enh_hours, std_rate, enh_rate, amount)
+      values (${U.sam}, 'Other', '2026-11-16', '08:00', '09:00', 'x', 'Core anaesthetics', 1, 0, 105, 157, 105) returning id`;
     await expect(verify("sam", Number(c.id))).rejects.toThrow(/own claim/);
     await expect(owner`update bank.claims set status = 'amber', primary_by = ${U.sam}, primary_at = now() where id = ${c.id}`).rejects.toThrow(
       /two_person_primary/,
@@ -166,6 +166,12 @@ describe.skipIf(!ADMIN_URL)("database rules", () => {
     await expect(submit("ben", "2026-11-22", "14:00", "15:00", green)).rejects.toThrow(/correction/);
   });
 
+  it("rejects pay figures that don't add up", async () => {
+    await expect(
+      as("maya", (tx) => tx`select bank.submit_claim('Other', '2026-11-16', '08:00', '09:00', 'x', 'Core anaesthetics', 1, 0, 105, 157, 5000)`),
+    ).rejects.toThrow(/amount_matches_hours/);
+  });
+
   it("rejects illegal transitions and pay edits outside resubmission", async () => {
     const id = await submit("maya", "2026-11-23");
     await expect(owner`update bank.claims set status = 'green', primary_by = ${U.sam}, primary_at = now(), final_by = ${U.rhi}, final_at = now() where id = ${id}`).rejects.toThrow(
@@ -178,8 +184,8 @@ describe.skipIf(!ADMIN_URL)("database rules", () => {
     const id = await submit("maya", "2026-11-24");
     await expect(as("sam", (tx) => tx`update bank.claims set status = 'amber' where id = ${id}`)).rejects.toThrow(/permission denied/);
     await expect(
-      as("maya", (tx) => tx`insert into bank.claims (clinician_id, activity, work_date, start_time, end_time, details, cost_code, std_hours, enh_hours, amount)
-                            values (${U.maya}, 'Other', '2026-11-16', '08:00', '09:00', 'x', 'Core anaesthetics', 1, 0, 1)`),
+      as("maya", (tx) => tx`insert into bank.claims (clinician_id, activity, work_date, start_time, end_time, details, cost_code, std_hours, enh_hours, std_rate, enh_rate, amount)
+                            values (${U.maya}, 'Other', '2026-11-16', '08:00', '09:00', 'x', 'Core anaesthetics', 1, 0, 105, 157, 105)`),
     ).rejects.toThrow(/permission denied/);
     await expect(as("maya", (tx) => tx`delete from bank.claims where id = ${id}`)).rejects.toThrow(/permission denied/);
     await expect(as("admin", (tx) => tx`update bank.profiles set role = 'admin' where id = ${U.maya}`)).rejects.toThrow(/permission denied/);
@@ -210,7 +216,7 @@ describe.skipIf(!ADMIN_URL)("database rules", () => {
     expect(q).toMatchObject({ status: "queried", query_text: "Overlaps your am session", primary_by: null });
 
     const resub = (who: string) =>
-      as(who, (tx) => tx`select bank.resubmit_claim(${id}, 'Weekday extra session', '2026-11-25', '08:00', '12:00', 'Ortho list', 'Core anaesthetics', 4, 0, 420)`);
+      as(who, (tx) => tx`select bank.resubmit_claim(${id}, 'Weekday extra session', '2026-11-25', '08:00', '12:00', 'Ortho list', 'Core anaesthetics', 4, 0, 105, 157, 420)`);
     await expect(resub("ben")).rejects.toThrow(/not found/);
     await resub("maya");
     const [r] = await owner`select status, amount, query_text from bank.claims where id = ${id}`;

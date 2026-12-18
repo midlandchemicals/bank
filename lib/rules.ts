@@ -210,8 +210,11 @@ export interface Pay {
   enhAmount: number;
   amount: number;
   /** Why enhanced hours were enhanced, for the receipt */
-  enhReason: "weekend" | "after hours" | "bank holiday" | null;
+  enhReason: EnhReason | null;
+  /** Every reason that applied, in the order first met during the shift */
+  enhReasons: EnhReason[];
 }
+export type EnhReason = "weekend" | "after hours" | "bank holiday";
 
 const ZERO_PAY: Pay = {
   stdMinutes: 0,
@@ -225,6 +228,7 @@ const ZERO_PAY: Pay = {
   enhAmount: 0,
   amount: 0,
   enhReason: null,
+  enhReasons: [],
 };
 
 export function ratesFor(grade: string | null | undefined, s: Settings): RatePair {
@@ -261,7 +265,7 @@ export function calculatePay(shift: ShiftInput, s: Settings = DEFAULT_SETTINGS):
 
   let std = 0;
   let enh = 0;
-  const reasons = new Set<NonNullable<Pay["enhReason"]>>();
+  const reasons = new Set<EnhReason>();
 
   for (let t = from; t < to; t++) {
     if (flat) {
@@ -299,6 +303,7 @@ export function calculatePay(shift: ShiftInput, s: Settings = DEFAULT_SETTINGS):
     enhAmount: enhP / 100,
     amount: (stdP + enhP) / 100,
     enhReason: reasons.has("weekend") ? "weekend" : reasons.has("bank holiday") ? "bank holiday" : reasons.size ? "after hours" : null,
+    enhReasons: [...reasons],
   };
 }
 

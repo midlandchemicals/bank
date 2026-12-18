@@ -9,8 +9,10 @@
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "seed": "node --experimental-strip-types scripts/seed.ts",
-    "test:db": "TEST_DB_ADMIN_URL=${TEST_DB_ADMIN_URL:-postgres://postgres@127.0.0.1:54322/postgres} vitest run tests/db.test.ts"
+    "seed": "node scripts/seed.mts",
+    "test:db": "TEST_DB_ADMIN_URL=${TEST_DB_ADMIN_URL:-postgres://postgres@127.0.0.1:54322/postgres} vitest run tests/db.test.ts",
+    "dev:auth": "node scripts/dev-auth.mts",
+    "migrate": "node scripts/migrate.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -31,5 +33,6 @@
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^5.1.2"
-  }
+  },
+  "type": "module"
 }

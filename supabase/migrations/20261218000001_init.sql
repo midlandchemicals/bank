@@ -65,6 +65,8 @@ create table bank.claims (
   status bank.claim_status not null default 'red',
   std_hours numeric(6, 2) not null check (std_hours >= 0),
   enh_hours numeric(6, 2) not null check (enh_hours >= 0),
+  std_rate numeric(8, 2) not null check (std_rate >= 0),
+  enh_rate numeric(8, 2) not null check (enh_rate >= 0),
   amount numeric(10, 2) not null check (amount >= 0),
   submitted_at timestamptz not null default now(),
   primary_by uuid references bank.profiles (id),
@@ -81,6 +83,9 @@ create table bank.claims (
   -- verification are given by different people.
   constraint two_person_primary check (primary_by is null or primary_by <> clinician_id),
   constraint two_person_final check (final_by is null or (final_by <> clinician_id and final_by <> primary_by)),
+
+  -- Pay is calculated by the server from lib/rules.ts; this is a sanity net.
+  constraint amount_matches_hours check (abs(amount - (std_hours * std_rate + enh_hours * enh_rate)) < 1),
 
   -- Each status carries exactly the verification fields it should.
   constraint status_fields check (
@@ -183,10 +188,10 @@ begin
   -- Fields that only change when the clinician resubmits a queried claim
   if (old.status, new.status) <> ('queried', 'red') and (
        new.activity, new.work_date, new.start_time, new.end_time, new.details, new.cost_code,
-       new.std_hours, new.enh_hours, new.amount, new.submitted_at
+       new.std_hours, new.enh_hours, new.std_rate, new.enh_rate, new.amount, new.submitted_at
      ) is distinct from (
        old.activity, old.work_date, old.start_time, old.end_time, old.details, old.cost_code,
-       old.std_hours, old.enh_hours, old.amount, old.submitted_at
+       old.std_hours, old.enh_hours, old.std_rate, old.enh_rate, old.amount, old.submitted_at
      ) then
     raise exception 'Claim details can only change when a queried claim is resubmitted' using errcode = '42501';
   end if;
@@ -391,7 +396,8 @@ $$;
 -- function is only callable by bank_app, never from a browser.
 create function bank.submit_claim(
   p_activity text, p_work_date date, p_start time, p_end time, p_details text, p_cost_code text,
-  p_std_hours numeric, p_enh_hours numeric, p_amount numeric, p_corrects bigint default null
+  p_std_hours numeric, p_enh_hours numeric, p_std_rate numeric, p_enh_rate numeric, p_amount numeric,
+  p_corrects bigint default null
 ) returns bigint
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -399,15 +405,17 @@ declare
   new_id bigint;
 begin
   if not bank.valid_cost_code(p_cost_code) then raise exception 'Unknown cost code' using errcode = '23514'; end if;
-  insert into bank.claims (clinician_id, activity, work_date, start_time, end_time, details, cost_code, std_hours, enh_hours, amount, corrects_claim_id)
-  values (me, p_activity, p_work_date, p_start, p_end, btrim(p_details), p_cost_code, p_std_hours, p_enh_hours, p_amount, p_corrects)
+  insert into bank.claims (clinician_id, activity, work_date, start_time, end_time, details, cost_code,
+                           std_hours, enh_hours, std_rate, enh_rate, amount, corrects_claim_id)
+  values (me, p_activity, p_work_date, p_start, p_end, btrim(p_details), p_cost_code,
+          p_std_hours, p_enh_hours, p_std_rate, p_enh_rate, p_amount, p_corrects)
   returning id into new_id;
   return new_id;
 end $$;
 
 create function bank.resubmit_claim(
   p_claim_id bigint, p_activity text, p_work_date date, p_start time, p_end time, p_details text, p_cost_code text,
-  p_std_hours numeric, p_enh_hours numeric, p_amount numeric
+  p_std_hours numeric, p_enh_hours numeric, p_std_rate numeric, p_enh_rate numeric, p_amount numeric
 ) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -421,7 +429,7 @@ begin
   update bank.claims set
     activity = p_activity, work_date = p_work_date, start_time = p_start, end_time = p_end,
     details = btrim(p_details), cost_code = p_cost_code,
-    std_hours = p_std_hours, enh_hours = p_enh_hours, amount = p_amount,
+    std_hours = p_std_hours, enh_hours = p_enh_hours, std_rate = p_std_rate, enh_rate = p_enh_rate, amount = p_amount,
     status = 'red', submitted_at = now(),
     query_text = null, query_by = null, query_at = null
   where id = p_claim_id;
@@ -560,8 +568,8 @@ end $$;
 revoke all on all functions in schema bank from public;
 grant execute on function
   bank.uid(), bank.my_role(),
-  bank.submit_claim(text, date, time, time, text, text, numeric, numeric, numeric, bigint),
-  bank.resubmit_claim(bigint, text, date, time, time, text, text, numeric, numeric, numeric),
+  bank.submit_claim(text, date, time, time, text, text, numeric, numeric, numeric, numeric, numeric, bigint),
+  bank.resubmit_claim(bigint, text, date, time, time, text, text, numeric, numeric, numeric, numeric, numeric),
   bank.verify_claim(bigint), bank.query_claim(bigint, text),
   bank.notify(bigint, bank.app_role, uuid, text),
   bank.admin_update_profile(uuid, text, bank.app_role, text, text, text, boolean),

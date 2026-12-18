@@ -86,7 +86,7 @@ describe("calculatePay", () => {
 
   it("judges each hour on its own day across midnight", () => {
     // Friday 18:00 → Saturday 09:00: 1h std (18–19), then all enhanced
-    expect(pay("Other", FRI, "18:00", "09:00")).toMatchObject({ stdHours: 1, enhHours: 14 });
+    expect(pay("Other", FRI, "18:00", "09:00")).toMatchObject({ stdHours: 1, enhHours: 14, enhReasons: ["after hours", "weekend"] });
     // Sunday 20:00 → Monday 09:00: enhanced until 07:00 Monday, then 2h standard
     expect(pay("Other", SUN, "20:00", "09:00")).toMatchObject({ stdHours: 2, enhHours: 11 });
   });
