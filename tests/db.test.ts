@@ -75,6 +75,17 @@ describe.skipIf(!ADMIN_URL)("database rules", () => {
     expect(rows[0].role).toBe("primary_verifier");
   });
 
+  it("applies the role when Auth writes app_metadata after creating the user", async () => {
+    const [u] = await owner`insert into auth.users (email) values ('late@example.nhs.uk') returning id`;
+    expect((await owner`select role::text from bank.profiles where id = ${u.id}`)[0].role).toBe("clinician");
+    await owner`update auth.users set raw_app_meta_data = ${owner.json({ provider: "email", role: "final_verifier", full_name: "Late Starter" })} where id = ${u.id}`;
+    expect((await owner`select role::text, full_name from bank.profiles where id = ${u.id}`)[0]).toEqual({ role: "final_verifier", full_name: "Late Starter" });
+    // once set, later app_metadata edits don't override the admin's choice
+    await owner`update auth.users set raw_app_meta_data = ${owner.json({ role: "admin" })} where id = ${u.id}`;
+    expect((await owner`select role::text from bank.profiles where id = ${u.id}`)[0].role).toBe("final_verifier");
+    await owner`update bank.profiles set active = false where id = ${u.id}`;
+  });
+
   it("submits a red claim and records the audit event", async () => {
     const id = await submit("maya");
     expect(await status(id)).toBe("red");

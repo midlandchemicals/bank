@@ -1,7 +1,8 @@
 /**
  * Seed demo users and sample claims (sample data only: no real staff).
  *
- *   SUPABASE_URL=...  SUPABASE_SERVICE_ROLE_KEY=...  DATABASE_OWNER_URL=...  DEMO_PASSWORD=...  npm run seed
+ *   SUPABASE_URL=...  SUPABASE_SERVICE_ROLE_KEY=...  DEMO_PASSWORD=...  \
+ *   SUPABASE_PROJECT_REF=... (Management API)  or  DATABASE_OWNER_URL=... (direct)  npm run seed
  *
  * Users are created through the Supabase Auth admin API, so a profile is made
  * for each by the database trigger. Claims are written with the table owner
@@ -13,7 +14,7 @@
  * as in the prototype, so weekdays and "recent" still make sense later.
  * Refuses to run if claims already exist (claims can never be deleted).
  */
-import postgres from "postgres";
+import { connectExec, lit, type Exec } from "./dbexec.mts";
 import { DEMO_PEOPLE, type DemoPerson } from "../lib/demo.ts";
 import { calculatePay, DEFAULT_SETTINGS, PRESETS, ukDate, addDays, dayOfWeek, daysBetween } from "../lib/rules.ts";
 
@@ -24,7 +25,6 @@ const env = (k: string, fallback?: string) => {
 };
 const SUPABASE_URL = env("SUPABASE_URL").replace(/\/$/, "");
 const SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY");
-const OWNER_URL = env("DATABASE_OWNER_URL");
 const DEMO_PASSWORD = env("DEMO_PASSWORD");
 const DOMAIN = process.env.SEED_EMAIL_DOMAIN ?? "example.com";
 
@@ -41,10 +41,10 @@ async function authAdmin(path: string, init: RequestInit = {}) {
   return body;
 }
 
-async function ensureUser(p: Seat, sql: postgres.Sql): Promise<string> {
+async function ensureUser(p: Seat, db: Exec): Promise<string> {
   const email = `${p.key}@${DOMAIN}`;
-  const found = await sql`select id from bank.profiles where email = ${email}`;
-  if (found.length) return found[0].id;
+  const found = await db.run(`select id from bank.profiles where email = ${lit(email)}`);
+  if (found.length) return String(found[0].id);
   const u = await authAdmin("users", {
     method: "POST",
     body: JSON.stringify({
@@ -136,69 +136,71 @@ function stories(): Story[] {
 }
 
 async function main() {
-  const sql = postgres(OWNER_URL, { prepare: false, max: 1, ssl: /localhost|127\.0\.0\.1/.test(OWNER_URL) ? false : "require" });
+  const db = connectExec();
   try {
     const ids: Record<string, string> = {};
     for (const p of PEOPLE) {
-      ids[p.key] = await ensureUser(p, sql);
+      ids[p.key] = await ensureUser(p, db);
+      // Make sure the demo profile matches, whatever order Auth wrote app_metadata in.
+      await db.run(`update bank.profiles set full_name = ${lit(p.name)}, role = ${lit(p.role)}::bank.app_role, grade = ${lit(p.grade ?? null)},
+        esr_number = ${lit(p.esr ?? null)}, job_title = ${lit(p.title ?? null)}
+        where id = ${lit(ids[p.key])} and (full_name, role::text, grade, esr_number, job_title) is distinct from
+              (${lit(p.name)}, ${lit(p.role)}, ${lit(p.grade ?? null)}, ${lit(p.esr ?? null)}, ${lit(p.title ?? null)})`);
       console.log(`user  ${p.role.padEnd(16)} ${p.key}@${DOMAIN}`);
     }
     if (process.env.SEED_EXTRA_ADMIN_EMAIL) {
       const email = process.env.SEED_EXTRA_ADMIN_EMAIL.toLowerCase();
-      const found = await sql`select id from bank.profiles where email = ${email}`;
+      const found = await db.run(`select id from bank.profiles where email = ${lit(email)}`);
       if (!found.length) {
         await authAdmin("users", { method: "POST", body: JSON.stringify({ email, email_confirm: true, app_metadata: { role: "admin", full_name: "Demo admin" } }) });
       }
       console.log(`user  admin            ${email}`);
     }
 
-    const [{ n }] = await sql`select count(*)::int as n from bank.claims`;
-    if (n > 0) {
+    const [{ n }] = await db.run(`select count(*)::int as n from bank.claims`);
+    if (Number(n) > 0) {
       console.log(`claims: ${n} already exist, leaving them alone`);
       return;
     }
 
     const grade = Object.fromEntries(PEOPLE.map((p) => [p.key, p.grade]));
-    const ts = (s: string) => sql`(${s}::timestamp at time zone 'Europe/London')`;
-    const sam = ids["sam.okafor"];
-    const rhi = ids["rhian.hughes"];
-    await sql.begin(async (tx) => {
-      for (const c of stories()) {
-        const p = calculatePay({ activity: c.activity, workDate: c.date, start: c.start, end: c.end, grade: grade[c.who] }, DEFAULT_SETTINGS);
-        await tx`
-          insert into bank.claims (id, clinician_id, activity, work_date, start_time, end_time, details, cost_code, std_hours, enh_hours, std_rate, enh_rate, amount, submitted_at, created_at)
-          values (${c.id}, ${ids[c.who]}, ${c.activity}, ${c.date}, ${c.start}, ${c.end}, ${c.details}, ${c.cost}, ${p.stdHours}, ${p.enhHours}, ${p.stdRate}, ${p.enhRate}, ${p.amount}, ${ts(c.submitted)}, ${ts(c.submitted)})`;
-        if (c.pv) await tx`update bank.claims set status = 'amber', primary_by = ${sam}, primary_at = ${ts(c.pv)} where id = ${c.id}`;
-        if (c.fv) await tx`update bank.claims set status = 'green', final_by = ${rhi}, final_at = ${ts(c.fv)} where id = ${c.id}`;
-        if (c.query)
-          await tx`update bank.claims set status = 'queried', query_by = ${sam}, query_at = ${ts(c.query.at)}, query_text = ${c.query.text} where id = ${c.id}`;
-      }
-      await tx`select setval(pg_get_serial_sequence('bank.claims', 'id'), (select max(id) from bank.claims))`;
+    const ts = (s: string) => `(${lit(s)}::timestamp at time zone 'Europe/London')`;
+    const sam = lit(ids["sam.okafor"]);
+    const rhi = lit(ids["rhian.hughes"]);
+    const out: string[] = ["begin;"];
+    const all = stories();
+    for (const c of all) {
+      const p = calculatePay({ activity: c.activity, workDate: c.date, start: c.start, end: c.end, grade: grade[c.who] }, DEFAULT_SETTINGS);
+      out.push(`insert into bank.claims (id, clinician_id, activity, work_date, start_time, end_time, details, cost_code, std_hours, enh_hours, std_rate, enh_rate, amount, submitted_at, created_at)
+        values (${c.id}, ${lit(ids[c.who])}, ${lit(c.activity)}, ${lit(c.date)}, ${lit(c.start)}, ${lit(c.end)}, ${lit(c.details)}, ${lit(c.cost)}, ${p.stdHours}, ${p.enhHours}, ${p.stdRate}, ${p.enhRate}, ${p.amount}, ${ts(c.submitted)}, ${ts(c.submitted)});`);
+      if (c.pv) out.push(`update bank.claims set status = 'amber', primary_by = ${sam}, primary_at = ${ts(c.pv)} where id = ${c.id};`);
+      if (c.fv) out.push(`update bank.claims set status = 'green', final_by = ${rhi}, final_at = ${ts(c.fv)} where id = ${c.id};`);
+      if (c.query) out.push(`update bank.claims set status = 'queried', query_by = ${sam}, query_at = ${ts(c.query.at)}, query_text = ${lit(c.query.text)} where id = ${c.id};`);
+    }
+    out.push(`select setval(pg_get_serial_sequence('bank.claims', 'id'), (select max(id) from bank.claims));`);
 
-      const all = stories();
-      const at = (id: number, k: "submitted" | "pv" | "fv") => all.find((c) => c.id === id)![k]!;
-      const notes: [string, number, string, string][] = [
-        ["primary_verifier", 4113, at(4113, "submitted"), "New claim #4113 from Dr Owen Price · Weekday extra session"],
-        ["primary_verifier", 4112, at(4112, "submitted"), "New claim #4112 from Dr Maya Patel · Weekend WLI"],
-        ["final_verifier", 4106, at(4106, "pv"), "#4106 primary verified by Sam Okafor · ready for final verification"],
-        ["final_verifier", 4105, at(4105, "pv"), "#4105 primary verified by Sam Okafor · ready for final verification"],
-        ["maya.patel", 4105, at(4105, "pv"), "Claim #4105 is amber · primary verified by Sam Okafor"],
-        ["maya.patel", 4101, at(4101, "fv"), "Claim #4101 is green · final verified and sent to payroll"],
-      ];
-      for (const [to, claim, when, text] of notes) {
-        const read = claim === 4101;
-        if (to.includes("."))
-          await tx`insert into bank.notifications (recipient_id, claim_id, text, created_at, read_at) values (${ids[to]}, ${claim}, ${text}, ${ts(when)}, ${read ? ts(when) : null})`;
-        else
-          await tx`insert into bank.notifications (recipient_id, claim_id, text, created_at)
-                   select id, ${claim}, ${text}, ${ts(when)} from bank.profiles where role = ${to}::bank.app_role`;
-      }
-    });
-    const [{ c }] = await sql`select count(*)::int as c from bank.claims`;
-    const [{ e }] = await sql`select count(*)::int as e from bank.claim_events`;
+    const at = (id: number, k: "submitted" | "pv" | "fv") => all.find((c) => c.id === id)![k]!;
+    const notes: [string, number, string, string][] = [
+      ["primary_verifier", 4113, at(4113, "submitted"), "New claim #4113 from Dr Owen Price · Weekday extra session"],
+      ["primary_verifier", 4112, at(4112, "submitted"), "New claim #4112 from Dr Maya Patel · Weekend WLI"],
+      ["final_verifier", 4106, at(4106, "pv"), "#4106 primary verified by Sam Okafor · ready for final verification"],
+      ["final_verifier", 4105, at(4105, "pv"), "#4105 primary verified by Sam Okafor · ready for final verification"],
+      ["maya.patel", 4105, at(4105, "pv"), "Claim #4105 is amber · primary verified by Sam Okafor"],
+      ["maya.patel", 4101, at(4101, "fv"), "Claim #4101 is green · final verified and sent to payroll"],
+    ];
+    for (const [to, claim, when, text] of notes) {
+      const read = claim === 4101 ? ts(when) : "null";
+      if (to.includes("."))
+        out.push(`insert into bank.notifications (recipient_id, claim_id, text, created_at, read_at) values (${lit(ids[to])}, ${claim}, ${lit(text)}, ${ts(when)}, ${read});`);
+      else
+        out.push(`insert into bank.notifications (recipient_id, claim_id, text, created_at) select id, ${claim}, ${lit(text)}, ${ts(when)} from bank.profiles where role = ${lit(to)}::bank.app_role;`);
+    }
+    out.push("commit;");
+    await db.run(out.join("\n"));
+    const [{ c, e }] = await db.run(`select (select count(*)::int from bank.claims) as c, (select count(*)::int from bank.claim_events) as e`);
     console.log(`claims: ${c} created, ${e} audit events`);
   } finally {
-    await sql.end();
+    await db.end();
   }
 }
 
