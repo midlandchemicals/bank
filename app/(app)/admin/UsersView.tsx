@@ -60,16 +60,25 @@ export function UsersView({ staff, meId }: { staff: Staff[]; meId: string }) {
                 <td className="mono" data-l="ESR">
                   {s.esr || "–"}
                 </td>
-                <td>{s.active ? <span className="tag clean">Active</span> : <span className="tag bad">Deactivated</span>}</td>
+                <td>
+                  {s.active ? (
+                    <span className="st">
+                      <span className="sd green" />
+                      Active
+                    </span>
+                  ) : (
+                    <span className="st sub">
+                      <span className="sd" style={{ background: "var(--line2)" }} />
+                      Deactivated
+                    </span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="foot">
-        New users sign in with an email link (or NHS.net once Microsoft sign-in is switched on). Role changes take effect straight away and are recorded in the admin log. Users are deactivated, never
-        deleted, so the audit trail stays complete.
-      </p>
+      <p className="foot">Users are deactivated, never deleted, so the audit trail stays complete.</p>
       {editing && <StaffModal initial={editing} isMe={editing.id === meId} onClose={() => setEditing(null)} />}
     </>
   );

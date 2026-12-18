@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTransition } from "react";
 import { demoSignIn, signOut } from "@/app/actions";
 import { Brand } from "./Brand";
 import { Icon, type IconName } from "./icons";
@@ -42,16 +43,10 @@ export function Shell({
         <Brand />
         <div className="us">
           {demo ? (
-            demo.map((u) => (
-              <form key={u.key} action={demoSignIn.bind(null, u.key)}>
-                <button className={u.email === me.email ? "on" : ""} aria-label={`Switch to ${u.name}, ${u.sub}`}>
-                  <span className="av">{u.initials}</span>
-                </button>
-              </form>
-            ))
+            <DemoSwitch demo={demo} me={me} />
           ) : (
             <form action={signOut}>
-              <button className="on" aria-label={`Signed in as ${me.name}. Sign out`} title="Sign out">
+              <button aria-label={`Signed in as ${me.name}. Sign out`} title="Sign out">
                 <span className="av">{me.initials}</span>
               </button>
             </form>
@@ -71,41 +66,24 @@ export function Shell({
             ))}
           </nav>
           <div className="acct">
-            {demo ? (
-              <>
-                <div className="lbl">Demo · switch user</div>
-                {demo.map((u) => (
-                  <form key={u.key} action={demoSignIn.bind(null, u.key)}>
-                    <button className={u.email === me.email ? "on" : ""}>
-                      <span className="av">{u.initials}</span>
-                      <span className="who">
-                        {u.name}
-                        <small>{u.sub}</small>
-                      </span>
-                    </button>
-                  </form>
-                ))}
-              </>
-            ) : (
-              <>
-                <div className="lbl">Signed in</div>
-                <div className="me">
-                  <span className="av">{me.initials}</span>
-                  <span className="who">
-                    {me.name}
-                    <small>{me.sub}</small>
-                  </span>
-                </div>
-              </>
-            )}
-            <a className="reset" href="/api/my-data">
-              Download my data
-            </a>
-            <form action={signOut}>
-              <button className="reset" type="submit">
-                Sign out
-              </button>
-            </form>
+            <div className="me">
+              <span className="av">{me.initials}</span>
+              <span className="who">
+                {me.name}
+                <small>{me.sub}</small>
+              </span>
+            </div>
+            {demo && <DemoSwitch demo={demo} me={me} />}
+            <div className="links">
+              <a className="reset" href="/api/my-data">
+                My data
+              </a>
+              <form action={signOut}>
+                <button className="reset" type="submit">
+                  Sign out
+                </button>
+              </form>
+            </div>
           </div>
         </aside>
         <main className="main" id="main">
@@ -122,5 +100,30 @@ export function Shell({
         ))}
       </nav>
     </ToastProvider>
+  );
+}
+
+/** Demo only: one small control to sign in as another sample user. */
+function DemoSwitch({ demo, me }: { demo: (Person & { key: string; email: string })[]; me: { email: string } }) {
+  const [pending, start] = useTransition();
+  const current = demo.find((u) => u.email === me.email)?.key ?? "";
+  return (
+    <select
+      className="switch"
+      aria-label="Demo: switch user"
+      value={current}
+      disabled={pending}
+      onChange={(e) => {
+        const key = e.target.value;
+        start(() => demoSignIn(key));
+      }}
+    >
+      {!current && <option value="">Demo: switch user</option>}
+      {demo.map((u) => (
+        <option key={u.key} value={u.key}>
+          Demo: {u.name} ({u.sub.split(" · ")[0]})
+        </option>
+      ))}
+    </select>
   );
 }

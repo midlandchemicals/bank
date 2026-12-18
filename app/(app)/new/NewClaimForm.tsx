@@ -42,7 +42,6 @@ export function NewClaimForm(props: {
 
   const pay = calculatePay({ ...d, grade: props.grade }, s);
   const checks = d.workDate && d.start && d.end ? runChecks({ ...d, id: editing, clinicianId: props.userId }, props.others, s, props.today) : [];
-  const w = pay.hours ? (pay.stdHours / pay.hours) * 100 : 0;
   const why = pay.enhReasons.map((r) => (r === "after hours" ? `after ${s.enhStart}` : r)).join(", ");
   const costCodes = s.costCodes.includes(d.costCode) ? s.costCodes : [d.costCode, ...s.costCodes];
 
@@ -83,7 +82,7 @@ export function NewClaimForm(props: {
             ? "Make the change and resubmit. It goes back to the rota team."
             : correcting
               ? "Final-verified claims are locked. This sends a new claim, linked to the original, for verification."
-              : "Pay and checks update as you type. The rota team is notified when you submit."
+              : ""
         }
         right={
           editing || correcting ? (
@@ -95,8 +94,8 @@ export function NewClaimForm(props: {
       />
       <div className="split">
         <form className="card formc" onSubmit={onSubmit} noValidate>
-          <h3>Start from a preset</h3>
-          <div className="presets" style={{ marginTop: 10 }}>
+          <h3>Preset</h3>
+          <div className="presets" style={{ marginTop: 8 }}>
             {PRESETS.map((p, i) => (
               <button
                 key={p.label}
@@ -107,7 +106,7 @@ export function NewClaimForm(props: {
                   setD(applyPreset(d, p));
                 }}
               >
-                <b>{p.label}</b>
+                {p.label}
                 <span>
                   {p.start}–{p.end}
                 </span>
@@ -134,7 +133,6 @@ export function NewClaimForm(props: {
             <div>
               <label htmlFor="end">Finish</label>
               <input className="in" type="time" id="end" value={d.end} onChange={set("end")} />
-              <div className="hint">Past midnight is handled</div>
             </div>
             <div className="full">
               <label htmlFor="details">List, theatre or consultant</label>
@@ -150,7 +148,7 @@ export function NewClaimForm(props: {
               </select>
             </div>
             <div className="full">
-              <button className="btn" type="submit" style={{ width: "100%", height: 50, fontSize: 16 }} disabled={pending}>
+              <button className="btn" type="submit" style={{ width: "100%", height: 44 }} disabled={pending}>
                 {editing ? "Resubmit claim" : correcting ? "Submit correction" : "Submit claim"}
               </button>
             </div>
@@ -160,21 +158,7 @@ export function NewClaimForm(props: {
           <div className="top">
             <h3>You&apos;ll be paid</h3>
             <div className="readout">{gbp(pay.amount)}</div>
-            <div className="sub">{hrs(pay.hours)} hours · calculated automatically</div>
-            <div className="meter">
-              <i style={{ width: `${w}%`, background: "var(--blue)" }} />
-              <i style={{ width: `${100 - w}%`, background: "var(--teal)" }} />
-            </div>
-            <div className="leg">
-              <span>
-                <i style={{ background: "var(--blue)" }} />
-                Standard {hrs(pay.stdHours)}h
-              </span>
-              <span>
-                <i style={{ background: "var(--teal)" }} />
-                Enhanced {hrs(pay.enhHours)}h
-              </span>
-            </div>
+            <div className="sub">{hrs(pay.hours)} hours</div>
           </div>
           <div className="rows">
             <div className="r">
@@ -185,7 +169,8 @@ export function NewClaimForm(props: {
             </div>
             <div className="r">
               <span>
-                Enhanced · {hrs(pay.enhHours)}h × £{pay.enhRate || s.enhRate} <span className="sub">{why}</span>
+                Enhanced · {hrs(pay.enhHours)}h × £{pay.enhRate || s.enhRate}
+                {why && <span className="sub" style={{ display: "block" }}>{why}</span>}
               </span>
               <span className="mono">{gbp(pay.enhAmount)}</span>
             </div>
@@ -195,7 +180,7 @@ export function NewClaimForm(props: {
             </div>
           </div>
           <div className="chks">
-            <h3 style={{ marginBottom: 8 }}>Checked before it&apos;s sent</h3>
+            <h3 style={{ marginBottom: 6 }}>Checks</h3>
             <Checks claim={{ checks }} />
           </div>
         </aside>

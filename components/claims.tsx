@@ -31,23 +31,26 @@ export function StatusTag({ status }: { status: Status }) {
 export function ClaimCards({ claims, onOpen }: { claims: ClaimView[]; onOpen: (id: number) => void }) {
   if (!claims.length) return <div className="card empty">No claims yet</div>;
   return (
-    <div className="cl">
+    <div className="card cl">
       {claims.map((c) => (
-        <button key={c.id} className={`card ci ${c.status}`} onClick={() => onOpen(c.id)}>
+        <button key={c.id} className="ci" onClick={() => onOpen(c.id)}>
           <div>
-            <div className="when">
-              {niceDate(c.workDate)}{" "}
-              <span className="mono sub">
-                {c.start}–{c.end}
-              </span>
-            </div>
-            <div>
-              {c.activity} <span className="sub">· #{c.id}</span>
-            </div>
-            <div className="sub">
-              {c.status === "queried" ? <span style={{ color: "var(--violet)", fontWeight: 700 }}>Queried, tap to fix and resubmit</span> : STATUS_LABEL[c.status]}
+            <div className="when">{niceDate(c.workDate)}</div>
+            <div className="sub mono">
+              {c.start}–{c.end}
             </div>
           </div>
+          <div>
+            {c.activity} <span className="sub">#{c.id}</span>
+          </div>
+          {c.status === "queried" ? (
+            <span className="st queried">
+              <span className="sd" />
+              Queried: fix and resubmit
+            </span>
+          ) : (
+            <StatusTag status={c.status} />
+          )}
           <div className="amt">{gbp(c.amount)}</div>
         </button>
       ))}
@@ -56,9 +59,17 @@ export function ClaimCards({ claims, onOpen }: { claims: ClaimView[]; onOpen: (i
 }
 
 export function Checks({ claim }: { claim: Pick<ClaimView, "checks"> }) {
+  const flags = claim.checks.filter((k) => k.level !== "ok");
+  if (!flags.length)
+    return claim.checks.length ? (
+      <div className="chk ok">
+        <span className="d" />
+        <span>All checks passed</span>
+      </div>
+    ) : null;
   return (
     <>
-      {claim.checks.map((k) => (
+      {flags.map((k) => (
         <div key={k.code} className={`chk ${k.level}`}>
           <span className="d" />
           <span>{k.text}</span>
@@ -99,9 +110,6 @@ export function ClaimPanel({ claim: c, viewer, onClose }: { claim: ClaimView; vi
 
   const isClin = viewer.role === "clinician";
   const target = verifyTarget(viewer, { status: c.status, clinicianId: c.clinicianId, primaryBy: c.primaryById });
-  const s1 = c.status === "queried" ? "q1" : "r1";
-  const s2 = c.status === "amber" || c.status === "green" ? "a1" : "";
-  const s3 = c.status === "green" ? "g1" : "";
 
   const verify = () =>
     start(async () => {
@@ -116,11 +124,11 @@ export function ClaimPanel({ claim: c, viewer, onClose }: { claim: ClaimView; vi
     if (target) {
       footer = (
         <>
-          <button className={`btn ${target === "amber" ? "amb" : "grn"}`} style={{ flex: 1 }} onClick={verify} disabled={pending}>
+          <button className="btn" style={{ flex: 1 }} onClick={verify} disabled={pending}>
             {target === "amber" ? "Confirm primary verification" : "Confirm final verification"}
           </button>
           {canQuery(viewer, { status: c.status, clinicianId: c.clinicianId }) && (
-            <button className="btn vio" onClick={() => setAsking(true)} disabled={pending}>
+            <button className="btn sec" onClick={() => setAsking(true)} disabled={pending}>
               Query
             </button>
           )}
@@ -142,7 +150,7 @@ export function ClaimPanel({ claim: c, viewer, onClose }: { claim: ClaimView; vi
   } else if (c.status === "green") {
     footer = (
       <>
-        <span className="sub" style={{ flex: "1 1 200px", alignSelf: "center" }}>
+        <span className="sub" style={{ flex: "1 1 200px" }}>
           Final verified and locked.
         </span>
         <button className="btn sec" onClick={() => router.push(`/new?correct=${c.id}`)}>
@@ -167,25 +175,10 @@ export function ClaimPanel({ claim: c, viewer, onClose }: { claim: ClaimView; vi
             </button>
           </div>
           <div className="pb">
-            <div className="prog">
-              <div className={s1}>
-                <b>{c.status === "queried" ? "Queried" : "Submitted"}</b>
-                {niceStamp(c.status === "queried" && c.queryAt ? c.queryAt : c.submittedAt)}
-              </div>
-              <div className={s2}>
-                <b>Primary</b>
-                {c.primaryBy ?? "Pending"}
-              </div>
-              <div className={s3}>
-                <b>Final</b>
-                {c.finalBy ?? "Pending"}
-              </div>
-            </div>
             {c.status === "queried" && c.queryText && (
               <div className="qbox">
-                <b>{c.queryBy} asked:</b>
-                <br />
-                {c.queryText}
+                <b>Query from {c.queryBy}</b>
+                <div>{c.queryText}</div>
               </div>
             )}
             <dl className="dl">
@@ -207,6 +200,10 @@ export function ClaimPanel({ claim: c, viewer, onClose }: { claim: ClaimView; vi
               <dd>{c.details}</dd>
               <dt>Cost code</dt>
               <dd>{c.costCode}</dd>
+              <dt>Primary</dt>
+              <dd>{c.primaryBy ?? <span className="sub">Pending</span>}</dd>
+              <dt>Final</dt>
+              <dd>{c.finalBy ?? <span className="sub">Pending</span>}</dd>
               {c.correctsClaimId && (
                 <>
                   <dt>Corrects</dt>
@@ -216,31 +213,33 @@ export function ClaimPanel({ claim: c, viewer, onClose }: { claim: ClaimView; vi
             </dl>
             <div>
               <h3>Pay</h3>
-              <div className="r">
-                <span>
-                  Standard · {hrs(c.stdHours)}h × £{c.stdRate}
-                </span>
-                <span className="mono">{gbp(c.stdAmount)}</span>
-              </div>
-              <div className="r">
-                <span>
-                  Enhanced · {hrs(c.enhHours)}h × £{c.enhRate}
-                </span>
-                <span className="mono">{gbp(c.enhAmount)}</span>
-              </div>
+              {c.stdHours > 0 && (
+                <div className="r">
+                  <span>
+                    Standard · {hrs(c.stdHours)}h × £{c.stdRate}
+                  </span>
+                  <span className="mono">{gbp(c.stdAmount)}</span>
+                </div>
+              )}
+              {c.enhHours > 0 && (
+                <div className="r">
+                  <span>
+                    Enhanced · {hrs(c.enhHours)}h × £{c.enhRate}
+                  </span>
+                  <span className="mono">{gbp(c.enhAmount)}</span>
+                </div>
+              )}
               <div className="r">
                 <b>Total</b>
-                <b className="mono" style={{ color: "var(--teal)", fontSize: 18 }}>
-                  {gbp(c.amount)}
-                </b>
+                <b className="mono">{gbp(c.amount)}</b>
               </div>
             </div>
             <div>
-              <h3 style={{ marginBottom: 8 }}>Automatic checks</h3>
+              <h3>Checks</h3>
               <Checks claim={c} />
             </div>
             <div>
-              <h3 style={{ marginBottom: 12 }}>Audit trail</h3>
+              <h3>Audit trail</h3>
               <div className="tlog">
                 {c.events
                   .slice()
@@ -255,7 +254,6 @@ export function ClaimPanel({ claim: c, viewer, onClose }: { claim: ClaimView; vi
                   ))}
               </div>
             </div>
-            {!isClin && <p className="rule">Two-person rule: primary and final verification are given by different people, and nobody can verify their own claim.</p>}
           </div>
           {footer && <div className="pf">{footer}</div>}
         </div>
@@ -300,7 +298,7 @@ function QueryModal({ claim: c, onClose }: { claim: ClaimView; onClose: () => vo
           <h2 id="qtitle">
             Query claim <span className="mono">#{c.id}</span>
           </h2>
-          <p>{c.clinicianName} is notified straight away and can fix and resubmit. The claim goes back to red.</p>
+          <p>{c.clinicianName} will be asked to fix and resubmit it.</p>
         </div>
         <div className="bb">
           <label htmlFor="qtext" className="lbl2">

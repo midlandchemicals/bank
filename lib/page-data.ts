@@ -15,4 +15,3 @@ export async function pageData(me: CurrentUser) {
 
 export const viewer = (me: CurrentUser) => ({ id: me.id, role: me.role });
 
-export const signedInWith = (provider: string) => (provider === "azure" ? "signed in with NHS.net" : "signed in by email");

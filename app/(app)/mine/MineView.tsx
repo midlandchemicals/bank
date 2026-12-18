@@ -27,7 +27,6 @@ export function MineView({ viewer, claims }: { viewer: { id: string; role: Role 
         }
       />
       <ClaimCards claims={sorted} onOpen={open} />
-      <p className="foot">Red: waiting for the rota team. Amber: primary verified. Green: final verified and sent to payroll. Violet: queried, needs your edit.</p>
       {panel}
     </>
   );

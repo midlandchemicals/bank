@@ -63,7 +63,7 @@ export default async function AdminLogPage() {
                   <td>
                     <b>{LABEL[r.action] ?? r.action}</b>
                   </td>
-                  <td className="sub">{describe(r.action, r.detail, r.target, names)}</td>
+                  <td className="sub wrap">{describe(r.action, r.detail, r.target, names)}</td>
                 </tr>
               ))
             ) : (

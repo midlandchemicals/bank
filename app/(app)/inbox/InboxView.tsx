@@ -23,18 +23,17 @@ export function InboxView({ notes }: { notes: Notice[] }) {
           ) : null
         }
       />
-      <div className="via">Shown here now. Teams messages and NHS.net email can be switched on once Microsoft 365 is connected.</div>
-      <div className="inbox">
+      <div className="card inbox">
         {notes.length ? (
           notes.map((n) => (
-            <div key={n.id} className={`card msg${n.read ? "" : " unread"}`}>
+            <div key={n.id} className={`msg${n.read ? "" : " unread"}`}>
               <span className="dot" />
               <div className="t">{n.text}</div>
               <small className="mono">{niceStamp(n.at)}</small>
             </div>
           ))
         ) : (
-          <div className="card empty">Nothing yet</div>
+          <div className="empty">Nothing yet</div>
         )}
       </div>
     </>

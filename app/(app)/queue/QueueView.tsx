@@ -6,7 +6,7 @@ import { Head, StatusTag, useClaimPanel } from "@/components/claims";
 import { Icon } from "@/components/icons";
 import { useToast } from "@/components/Toast";
 import type { ClaimView } from "@/lib/claims";
-import { gbp, hrs, niceDate } from "@/lib/format";
+import { gbp, niceDate } from "@/lib/format";
 import { daysBetween, queueStatus, type Role, type Status } from "@/lib/rules";
 
 type Filter = "all" | Status;
@@ -53,12 +53,12 @@ export function QueueView({ viewer, claims: all, today }: { viewer: { id: string
       router.refresh();
     });
 
-  const F: [Filter, string, string, number | null][] = [
-    ["all", "All", "", null],
-    ["red", "Unverified", "var(--red)", count("red")],
-    ["amber", "Primary", "var(--amber)", count("amber")],
-    ["green", "Final", "var(--green)", count("green")],
-    ["queried", "Queried", "var(--violet)", count("queried")],
+  const F: [Filter, string, number | null][] = [
+    ["all", "All", null],
+    ["red", "Unverified", count("red")],
+    ["amber", "Primary verified", count("amber")],
+    ["green", "Final verified", count("green")],
+    ["queried", "Queried", count("queried")],
   ];
   const green = all.filter((c) => c.status === "green");
 
@@ -66,7 +66,7 @@ export function QueueView({ viewer, claims: all, today }: { viewer: { id: string
     <>
       <Head
         title={primary ? "Primary verification" : "Final verification"}
-        sub={`${count(target)} claim${count(target) === 1 ? "" : "s"} waiting for you · ${primary ? "red to amber" : "amber to green"}`}
+        sub={`${count(target)} waiting for you`}
         right={
           viewer.role === "final_verifier" ? (
             <button className="btn sec" onClick={() => setExporting(true)}>
@@ -77,9 +77,8 @@ export function QueueView({ viewer, claims: all, today }: { viewer: { id: string
         }
       />
       <div className="seg" role="tablist" aria-label="Filter by status">
-        {F.map(([k, l, col, n]) => (
+        {F.map(([k, l, n]) => (
           <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>
-            {col && <span className="dot" style={{ background: col }} />}
             {l}
             {n !== null && <span className="n">{n}</span>}
           </button>
@@ -88,9 +87,9 @@ export function QueueView({ viewer, claims: all, today }: { viewer: { id: string
       <div className="tools">
         <div className="search">
           <Icon name="search" />
-          <input className="in" type="search" placeholder="Search clinician, ESR, list or claim #" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search claims" />
+          <input className="in" type="search" placeholder="Search name, ESR or claim number" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search claims" />
         </div>
-        <button className={`btn ${primary ? "amb" : "grn"}`} disabled={!eligible.length || pending} onClick={bulk}>
+        <button className="btn" disabled={!eligible.length || pending} onClick={bulk} title="Only claims that pass every check can be verified together">
           {primary ? "Primary" : "Final"} verify{eligible.length ? " " + eligible.length : ""} selected
         </button>
       </div>
@@ -111,12 +110,11 @@ export function QueueView({ viewer, claims: all, today }: { viewer: { id: string
                   }}
                 />
               </th>
-              <th>Status</th>
               <th>Clinician</th>
               <th>Date worked</th>
               <th>Activity</th>
               <th>Checks</th>
-              <th className="n">Hours</th>
+              <th>Status</th>
               <th className="n">Amount</th>
             </tr>
           </thead>
@@ -127,51 +125,46 @@ export function QueueView({ viewer, claims: all, today }: { viewer: { id: string
                 return (
                   <tr key={c.id} className={sel.has(c.id) ? "sel" : ""} onClick={() => open(c.id)}>
                     <td className="cbx" onClick={(e) => e.stopPropagation()}>
-                      <input type="checkbox" className="cb" checked={sel.has(c.id)} disabled={!selectable(c)} onChange={(e) => toggle(c.id, e.target.checked)} aria-label={`Select claim ${c.id}`} />
+                      <input
+                        type="checkbox"
+                        className="cb"
+                        checked={sel.has(c.id)}
+                        disabled={!selectable(c) || !c.clean}
+                        title={selectable(c) && !c.clean ? "Flagged: open the claim to check it" : undefined}
+                        onChange={(e) => toggle(c.id, e.target.checked)}
+                        aria-label={`Select claim ${c.id}`}
+                      />
+                    </td>
+                    <td>
+                      {c.clinicianName} <span className="sub mono">#{c.id}</span>
+                    </td>
+                    <td className="nowrap">
+                      {niceDate(c.workDate)}{" "}
+                      <span className="sub mono">
+                        {c.start}–{c.end}
+                      </span>
+                    </td>
+                    <td>{c.activity}</td>
+                    <td>
+                      {flags.length ? (
+                        <span className={`flag ${flags.some((x) => x.level === "bad") ? "bad" : ""}`}>
+                          {flags[0].short}
+                          {flags.length > 1 ? ` +${flags.length - 1}` : ""}
+                        </span>
+                      ) : (
+                        <span className="sub">–</span>
+                      )}
                     </td>
                     <td>
                       <StatusTag status={c.status} />
                     </td>
-                    <td>
-                      <b>{c.clinicianName}</b>
-                      <div className="sub">
-                        <span className="mono">#{c.id}</span>
-                        {c.grade ? ` · ${c.grade}` : ""}
-                      </div>
-                    </td>
-                    <td className="nowrap">
-                      {niceDate(c.workDate)}
-                      <div className="sub mono">
-                        {c.start}–{c.end}
-                      </div>
-                    </td>
-                    <td>
-                      {c.activity}
-                      <div className="sub">{c.details}</div>
-                    </td>
-                    <td>
-                      {flags.length ? (
-                        flags.map((x) => (
-                          <span key={x.code} className={`tag ${x.level}`}>
-                            {x.short}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="tag clean">Clean</span>
-                      )}
-                    </td>
-                    <td className="n mono" data-l="Hours">
-                      {hrs(c.hours)}
-                    </td>
-                    <td className="n mono" data-l="Amount">
-                      <b>{gbp(c.amount)}</b>
-                    </td>
+                    <td className="n mono">{gbp(c.amount)}</td>
                   </tr>
                 );
               })
             ) : (
               <tr>
-                <td colSpan={8}>
+                <td colSpan={7}>
                   <div className="empty">No claims match</div>
                 </td>
               </tr>
@@ -179,7 +172,6 @@ export function QueueView({ viewer, claims: all, today }: { viewer: { id: string
           </tbody>
         </table>
       </div>
-      <p className="foot">Only claims that pass every check can be verified in bulk. Flagged claims are opened and checked one by one.</p>
       {panel}
       {exporting && (
         <div className="modal" onClick={(e) => e.target === e.currentTarget && setExporting(false)}>
@@ -187,12 +179,8 @@ export function QueueView({ viewer, claims: all, today }: { viewer: { id: string
             <div className="bh">
               <h2 id="extitle">Payroll export</h2>
               <p>
-                {green.length} final-verified claims · <span className="mono">{gbp(green.reduce((s, c) => s + c.amount, 0))}</span>. Downloads as a CSV in the layout agreed with ESR payroll
-                support. Each export is recorded in the admin log.
+                {green.length} final-verified claims, <span className="mono">{gbp(green.reduce((s, c) => s + c.amount, 0))}</span>. Downloads as a CSV for ESR payroll. Each export is recorded.
               </p>
-            </div>
-            <div className="bb">
-              <div className="sub">Columns: ESR, Name, Grade, Date, Start, End, Activity, Standard hrs, Enhanced hrs, Amount, Cost code, Final verified by, Final verified at</div>
             </div>
             <div className="bf">
               <button className="btn sec" onClick={() => setExporting(false)}>
