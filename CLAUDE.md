@@ -2,7 +2,7 @@
 
 A web app for claiming and verifying anaesthetics bank (additional hours) work. It replaces an MS Form + SharePoint list. We are building it as a product to sell to NHS Trusts.
 
-`prototype/index.html` is the approved clickable prototype (single file, sample data, no backend). **Match its look, wording and behaviour.** Open it in a browser and use the user switcher in the sidebar to see all three roles.
+`prototype/index.html` is the approved clickable prototype (single file, sample data, no backend). **Match its wording and behaviour.** The look has since been simplified (see Design below); follow that, not the prototype's styling. Open it in a browser and use the user switcher in the sidebar to see all three roles.
 
 ## Goal for this build
 
@@ -90,7 +90,7 @@ In-app inbox now (as in the prototype). Design a single `notify()` function so T
 
 ## Design
 
-Calm, professional, not gimmicky. Warm off-white background `#f5f0e6`, white cards, sidebar `#fbf8f2`, ink `#1f1b16`, muted `#857b6c`, primary teal `#0d8a80`. Font: Public Sans. Status tags: red `#fbe5e6`/`#a8222f`, amber `#fdf0d3`/`#7d5200`, green `#dff2e7`/`#13683f`, queried `#ece5fa`/`#5a3aa8`. No glows, gradients or monospace numbers. Phone layout uses a bottom tab bar.
+Clean, simple and clinical; keep each screen to what the user needs to act. White surfaces on a cool light grey background `#f6f7f8`, white sidebar, hairline borders `#e7eaed`, ink `#1b2228`, muted `#6c7680`. One accent: teal `#0d8a80`, used for every primary action and the active nav item. Font: Public Sans; headings semibold, not bold (page title 24px). Status is a small coloured dot plus a word, never a filled pill or coloured border: red `#c8414d`, amber `#d39200`, green `#2e8b57`, queried `#6b52b8`. Charts use a teal ramp (darker = further verified). No shadows on cards, glows, gradients, monospace numbers or explanatory footnotes. Demo user switching is a single dropdown. Phone layout uses a bottom tab bar.
 
 ## Compliance to design for
 
