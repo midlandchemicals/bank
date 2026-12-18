@@ -65,6 +65,7 @@ DEMO_PASSWORD=demo-password
 ## Deploying (Supabase London + Vercel London)
 
 1. **Supabase**: create a project in **London (eu-west-2)**. In Authentication → Sign In / Providers: turn **off** "Allow new users to sign up" (staff are added by an admin). In URL Configuration set the Site URL and add `https://<your-domain>/auth/callback` (and the Vercel preview URL pattern) to Redirect URLs. Set up custom SMTP (e.g. NHS.net relay) before real use: the built-in email sender is heavily rate limited.
+   Or with a Supabase access token and no database password, set `SUPABASE_PROJECT_REF=<ref>` (and `SUPABASE_ACCESS_TOKEN`) instead of `DATABASE_OWNER_URL` in the commands below; the scripts then run SQL through the Management API.
 2. **Database**: run the migrations and set the `bank_app` password:
    ```bash
    DATABASE_OWNER_URL=... BANK_APP_DB_PASSWORD=... npm run migrate
@@ -75,6 +76,12 @@ DEMO_PASSWORD=demo-password
    ```
    Add `SEED_EXTRA_ADMIN_EMAIL=you@nhs.net` to also create an admin you can sign in as by magic link.
 4. **Vercel**: import the repository, set the variables from `.env.example` (not the script-only ones), deploy. Functions are pinned to London (`lhr1`) in `vercel.json`.
+
+### Current demo deployment
+
+- App: https://bank-claims.vercel.app (Vercel project `bank-claims`, team `midland-chems-projects`, functions in `lhr1`)
+- Supabase project `uasqaejprevaeiodndhw` (London, eu-west-2); migrations 0001–0002 applied; seeded with sample people and claims; sign-ups disabled
+- Secrets live only in Vercel's project settings (marked sensitive) and Supabase. To redeploy: `vercel deploy` from a linked checkout, or connect the GitHub repository in Vercel.
 
 ### Switching on NHS.net sign-in (Microsoft Entra ID)
 
